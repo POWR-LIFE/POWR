@@ -174,16 +174,11 @@ function RootLayoutNav() {
         <Stack screenOptions={{ contentStyle: { backgroundColor: '#0d0d0d' } }}>
           <Stack.Screen name="index" options={{ headerShown: false }} />
           <Stack.Screen name="onboarding" options={{ headerShown: false, contentStyle: { backgroundColor: 'transparent' } }} />
-          <Stack.Screen name="onboarding-permission" options={{ headerShown: false, contentStyle: { backgroundColor: 'transparent' } }} />
-          <Stack.Screen name="onboarding-permission-background" options={{ headerShown: false, contentStyle: { backgroundColor: 'transparent' } }} />
-          <Stack.Screen name="onboarding-notifications" options={{ headerShown: false, contentStyle: { backgroundColor: 'transparent' } }} />
-          <Stack.Screen name="onboarding-activities" options={{ headerShown: false, contentStyle: { backgroundColor: 'transparent' } }} />
-          <Stack.Screen name="onboarding-health" options={{ headerShown: false, contentStyle: { backgroundColor: 'transparent' } }} />
+          {/* The seven steps and the finale share one layout — it holds the member
+              card, so the card is drawn once and never leaves the screen. */}
+          <Stack.Screen name="(onboarding)" options={{ headerShown: false, contentStyle: { backgroundColor: 'transparent' } }} />
           <Stack.Screen name="onboarding-wearables" options={{ headerShown: false, contentStyle: { backgroundColor: 'transparent' } }} />
           <Stack.Screen name="onboarding-account" options={{ headerShown: false, contentStyle: { backgroundColor: 'transparent' } }} />
-          <Stack.Screen name="onboarding-profile" options={{ headerShown: false, contentStyle: { backgroundColor: 'transparent' } }} />
-          <Stack.Screen name="onboarding-gym" options={{ headerShown: false, contentStyle: { backgroundColor: 'transparent' } }} />
-          <Stack.Screen name="onboarding-achievement" options={{ headerShown: false, contentStyle: { backgroundColor: 'transparent' } }} />
           <Stack.Screen name="auth-email" options={{ headerShown: false, contentStyle: { backgroundColor: 'transparent' } }} />
           <Stack.Screen name="(tabs)" options={{ headerShown: false, contentStyle: { backgroundColor: 'transparent' } }} />
           <Stack.Screen name="profile-screen" options={{ headerShown: false, contentStyle: { backgroundColor: 'transparent' } }} />

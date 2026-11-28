@@ -16,3 +16,21 @@ export async function createGymRequest(input: GymRequestInput): Promise<{ error:
     const { error } = await supabase.from('gym_requests').insert(built.row);
     return { error: error?.message ?? null };
 }
+
+/**
+ * How many venues are on the map — the number the gym step leads with before
+ * location is granted ("8,008 gyms on the map"). Null when it cannot be read,
+ * and the screen then says nothing rather than something made up.
+ */
+export async function countGymsOnMap(): Promise<number | null> {
+    try {
+        const { count, error } = await supabase
+            .from('partners')
+            .select('id', { count: 'exact', head: true })
+            .eq('active', true);
+        if (error || typeof count !== 'number' || count <= 0) return null;
+        return count;
+    } catch {
+        return null;
+    }
+}

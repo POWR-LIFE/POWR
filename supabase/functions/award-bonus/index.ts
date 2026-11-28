@@ -6,6 +6,10 @@ const ALLOWED_BONUSES: Record<string, { amount: number; description: string }> =
   location_permission: { amount: 20, description: 'Location permission granted' },
   wearable_connection: { amount: 20, description: 'Wearable connected' },
   health_connection:   { amount: 20, description: 'Health data connected' },
+  // "Always" location — the ask that decides whether a gym visit with the app
+  // closed earns anything. Until 2026-11 the only location bonus sat on "While
+  // Using", which nine in ten grant anyway; nothing sat on this one.
+  location_always:     { amount: 30, description: 'Auto check-in turned on' },
 };
 
 Deno.serve(async (req) => {

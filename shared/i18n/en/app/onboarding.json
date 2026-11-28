@@ -18,7 +18,8 @@
     "invite": {
       "label": "Invite code (optional)",
       "placeholder": "8-CHARACTER CODE",
-      "helper": "Got a code from a friend? You’ll both earn POWR after your first workout."
+      "helper": "Got a code from a friend? You’ll both earn POWR after your first workout.",
+      "ask": "Have an invite code?"
     },
     "continue": "CONTINUE",
     "errors": {
@@ -39,19 +40,16 @@
     }
   },
   "activities": {
-    "eyebrow": "NEARLY THERE",
-    "headline": "Pick your movements",
-    "subhead": {
-      "observed_one": "Your device already shows {{labels}} — we’ve ticked it. Adjust if you like, up to {{max}}.",
-      "observed_other": "Your device already shows {{labels}} — we’ve ticked them. Adjust if you like, up to {{max}}.",
-      "default": "Pick up to {{max}} ways you actually move. Gym is ticked to start — tap it off if that’s not you."
-    },
+    "eyebrow": "YOUR MOVES",
+    "headline": "What <gold>moves you?</gold>",
     "hint": {
       "pickOne": "Pick at least one activity",
       "roomLeft_one": "Room for {{count}} more activity — or continue",
-      "roomLeft_other": "Room for {{count}} more activities — or continue"
+      "roomLeft_other": "Room for {{count}} more activities — or continue",
+      "full": "That’s {{max}}. Tap one off to swap."
     },
-    "continue": "CONTINUE"
+    "continue": "CONTINUE",
+    "body": "Pick up to {{max}}. They become your rings."
   },
   "picker": {
     "searchPlaceholder": "Search — padel, boxing, zumba…",
@@ -64,7 +62,8 @@
     "manual": {
       "heading": "LOG IT YOURSELF",
       "sub": "These count too — log them in a tap. <cta>Connect a wearable</cta> and they track automatically."
-    }
+    },
+    "autoTag": "AUTO"
   },
   "gym": {
     "eyebrow": "WHERE YOU TRAIN",
@@ -73,7 +72,8 @@
     "searchPlaceholder": "Search for your gym",
     "empty": {
       "noMatch": "No gyms match that search.",
-      "noneNearby": "No gyms found near you — try searching by name."
+      "noneNearby": "No gyms found near you — try searching by name.",
+      "searchPrompt": "Type your gym’s name to find it."
     },
     "request": {
       "prompt": "Can't find your venue? <cta>Request it</cta>",
@@ -87,8 +87,21 @@
     },
     "cta": {
       "continue": "CONTINUE",
-      "skip": "SKIP FOR NOW"
-    }
+      "skip": "SKIP FOR NOW",
+      "useLocation": "USE MY LOCATION",
+      "searchInstead": "Search by name instead",
+      "mine": "THIS IS MY GYM",
+      "without": "Carry on without a gym",
+      "openSettings": "Turn location on in Settings",
+      "useLocationInstead": "Use my location instead"
+    },
+    "headlineFind": "Find <gold>yours.</gold>",
+    "eyebrowCount_one": "{{formatted}} GYM ON THE MAP",
+    "eyebrowCount_other": "{{formatted}} GYMS ON THE MAP",
+    "eyebrowNear_one": "{{count}} GYM NEAR YOU",
+    "eyebrowNear_other": "{{count}} GYMS NEAR YOU",
+    "locationOff": "Location is off, so search by name. Check-ins need it on.",
+    "byName": "Search by name, or use your location to see what’s near."
   },
   "achievement": {
     "ring": {
@@ -139,6 +152,103 @@
         "body": "Check your connection and try again — the code can only be applied now, during sign-up.",
         "retry": "Try again"
       }
+    },
+    "banked": "BANKED SO FAR · {{points}} POWR",
+    "headlineSet": "You’re set, <gold>{{name}}.</gold>",
+    "headlineSetNoName": "You’re <gold>set.</gold>",
+    "toNextLevel": "{{points}} to Level {{level}}",
+    "recap": {
+      "noGym": "No home gym yet",
+      "autoNotSet": "Auto check-in not set",
+      "healthDays_one": "{{count}} day in",
+      "healthDays_other": "{{count}} days in",
+      "connected": "Connected",
+      "notConnected": "Not connected",
+      "alerts": "Alerts"
+    },
+    "headsUp": {
+      "title": "iPhone will double-check in a few days.",
+      "body": "Choose Always Allow to keep check-ins.",
+      "optionDowngrade": "Change to Only While Using",
+      "optionKeep": "Always Allow"
     }
+  },
+  "steps": {
+    "you": "You",
+    "move": "Move",
+    "gym": "Your gym",
+    "auto": "Auto check-in",
+    "connect": "Connect",
+    "alerts": "Alerts",
+    "done": "Done"
+  },
+  "card": {
+    "built": "Card {{percent}}% built",
+    "flipHint": "Tap to flip",
+    "level": "LEVEL {{level}}",
+    "streak_one": "{{count}} DAY STREAK",
+    "streak_other": "{{count}} DAY STREAK",
+    "namePlaceholder": "Your name",
+    "handlePlaceholder": "username",
+    "a11y": "Your POWR card. {{name}}, {{balance}} POWR. Double tap to turn it over.",
+    "auto": {
+      "on": "AUTO CHECK-IN ON",
+      "later": "ASKS AT THE GYM",
+      "off": "ONLY WITH POWR OPEN",
+      "locationOff": "LOCATION OFF",
+      "onPlain": "Auto check-in on",
+      "laterPlain": "Asks at the gym",
+      "offPlain": "Only with POWR open",
+      "locationOffPlain": "Location off"
+    },
+    "back": {
+      "gym": "HOME GYM",
+      "auto": "AUTO CHECK-IN",
+      "health": "HEALTH",
+      "alerts": "ALERTS",
+      "moves": "MOVES",
+      "wearable": "WEARABLE",
+      "notSet": "Not set",
+      "none": "None",
+      "on": "On",
+      "off": "Off",
+      "foot": "WHAT YOU SWITCHED ON"
+    }
+  },
+  "auto": {
+    "eyebrowAny": "ANY GYM ON THE MAP",
+    "headline": "Walk in.\n<gold>It counts.</gold>",
+    "push": {
+      "atGym": "{{gym}}. Session started."
+    },
+    "choice": {
+      "alwaysIos": "Always",
+      "alwaysAndroid": "All the time",
+      "whileUsingIos": "While using",
+      "whileUsingAndroid": "Only while in use",
+      "alwaysMeans": "Counts from your pocket",
+      "whileUsingMeans": "Only with POWR open"
+    },
+    "cta": {
+      "turnOn": "TURN ON AUTO CHECK-IN",
+      "later": "Ask me at the gym instead"
+    },
+    "bonus": "+30 POWR",
+    "hint": "“Change to Always Allow” keeps check-ins automatic",
+    "fix": {
+      "eyebrow": "ONE SWITCH LEFT",
+      "headline": "Set it to <gold>Always.</gold>",
+      "body": "iPhone only shows that prompt once. From here it’s three taps.",
+      "step1": "Open Settings",
+      "step2": "Location",
+      "step2Now": "While Using",
+      "step3": "Choose Always",
+      "remind": "Remind me at the gym"
+    }
+  },
+  "alerts": {
+    "body": "A session lands, a streak’s at risk. Every alert is yours to switch off.",
+    "hint": "“Allow”, so you know the moment you earn",
+    "pushAtGym": "48 min at {{gym}}. +50 POWR banked."
   }
 }

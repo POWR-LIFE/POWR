@@ -30,6 +30,11 @@ export default function HealthDataScene({
     const isApple = platform === 'apple-health';
     return (
         <View style={styles.scene}>
+            {/* Before anything is connected the figures below are samples, and
+                say so — they used to read as the member's own. */}
+            {!connected && stepsToday == null && (
+                <Text style={styles.exampleTag}>{t('health:scene.example')}</Text>
+            )}
             {/* Floating data chips — the things this connection starts counting */}
             <View style={[styles.chip, styles.chipSteps]}>
                 <View style={styles.chipIcon}>
@@ -126,6 +131,18 @@ const FLOAT_SHADOW = {
 } as const;
 
 const styles = StyleSheet.create({
+    exampleTag: {
+        position: 'absolute',
+        top: 8,
+        left: 0,
+        right: 0,
+        textAlign: 'center',
+        color: 'rgba(255,255,255,0.32)',
+        fontSize: 8.5,
+        fontWeight: '600',
+        letterSpacing: 1.8,
+        zIndex: 2,
+    },
     scene: {
         alignSelf: 'stretch',
         height: 252,

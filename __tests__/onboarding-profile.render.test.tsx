@@ -1,5 +1,5 @@
 /**
- * Render tests for the onboarding profile screen (app/onboarding-profile.tsx).
+ * Render tests for the onboarding profile step (app/(onboarding)/onboarding-profile.tsx).
  *
  * Heavy/native deps (router, image, image-picker, vector-icons, AuthContext, the
  * Supabase-backed user API) are mocked; the real pure lib/onboarding/username +
@@ -7,8 +7,12 @@
  * availability gating → submit end-to-end.
  */
 
-import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import { configure, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import React from 'react';
+
+// The suite shares its workers with ~230 others; the default 1 s wait for a
+// first render is a wall-clock budget and has been starved into a false failure.
+configure({ asyncUtilTimeout: 5000 });
 
 const mockRouter = { push: jest.fn(), replace: jest.fn(), back: jest.fn(), canGoBack: jest.fn(() => true) };
 jest.mock('expo-router', () => ({ useRouter: () => mockRouter }));
@@ -49,6 +53,8 @@ jest.mock('@/context/AuthContext', () => ({
     }),
 }));
 
+jest.mock('@/lib/api/points', () => ({ awardBonus: jest.fn().mockResolvedValue({ earned: 0 }) }));
+
 jest.mock('@/lib/api/user', () => ({
     fetchProfile: jest.fn().mockResolvedValue(null),
     isUsernameAvailable: jest.fn().mockResolvedValue({ available: true, error: null }),
@@ -56,11 +62,13 @@ jest.mock('@/lib/api/user', () => ({
     uploadAvatar: jest.fn().mockResolvedValue({ url: 'https://x/a.jpg', error: null }),
 }));
 
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { fetchProfile, isUsernameAvailable, updateProfile } from '@/lib/api/user';
-import OnboardingProfileScreen from '@/app/onboarding-profile';
+import OnboardingProfileScreen from '@/app/(onboarding)/onboarding-profile';
 
-beforeEach(() => {
+beforeEach(async () => {
     jest.clearAllMocks();
+    await AsyncStorage.clear();
     (fetchProfile as jest.Mock).mockResolvedValue(null);
     (isUsernameAvailable as jest.Mock).mockResolvedValue({ available: true, error: null });
     (updateProfile as jest.Mock).mockResolvedValue({ error: null });
@@ -84,7 +92,7 @@ describe('OnboardingProfileScreen', () => {
         expect(isUsernameAvailable).toHaveBeenCalledWith('jamietester');
     });
 
-    it('saves the profile and advances to the permission step', async () => {
+    it('saves the profile and advances to the Move step', async () => {
         render(<OnboardingProfileScreen />);
         await screen.findByDisplayValue('jamietester');
 
@@ -96,7 +104,7 @@ describe('OnboardingProfileScreen', () => {
                 username: 'jamietester',
             }),
         );
-        expect(mockRouter.push).toHaveBeenCalledWith('/onboarding-permission');
+        expect(mockRouter.push).toHaveBeenCalledWith('/onboarding-activities');
     });
 
     it('blocks continue on a taken username', async () => {
@@ -120,5 +128,30 @@ describe('OnboardingProfileScreen', () => {
         fireEvent.changeText(screen.getByPlaceholderText('username'), 'J@mie Smith!');
         // lowercased + stripped to [a-z0-9_]
         expect(screen.getByDisplayValue('jmiesmith')).toBeTruthy();
+    });
+
+    it('asks for the invite code as one quiet link, and opens the field on a tap', async () => {
+        render(<OnboardingProfileScreen />);
+        await screen.findByDisplayValue('jamietester');
+
+        // Collapsed: most people do not have a code.
+        const link = await screen.findByText('Have an invite code?');
+        expect(screen.queryByPlaceholderText('8-CHARACTER CODE')).toBeNull();
+
+        fireEvent.press(link);
+        fireEvent.changeText(screen.getByPlaceholderText('8-CHARACTER CODE'), 'abcd2345');
+        fireEvent.press(screen.getByText('CONTINUE'));
+
+        // Stashed for the finale, the one screen that can apply it.
+        await waitFor(() => expect(mockRouter.push).toHaveBeenCalled());
+        expect(await AsyncStorage.getItem('pending_referral_code')).toBe('ABCD2345');
+    });
+
+    it('does not ask again when an invite link already supplied a code', async () => {
+        await AsyncStorage.setItem('pending_referral_code', 'LINK2345');
+        render(<OnboardingProfileScreen />);
+        await screen.findByDisplayValue('jamietester');
+        await waitFor(() => expect(screen.queryByText('Have an invite code?')).toBeNull());
+        expect(screen.queryByPlaceholderText('8-CHARACTER CODE')).toBeNull();
     });
 });

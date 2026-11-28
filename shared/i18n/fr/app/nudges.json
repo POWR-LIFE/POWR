@@ -175,5 +175,17 @@
   "openBoard": {
     "takeFailed": "Impossible de relever ce défi",
     "fallbackCreator": "Un membre POWR"
+  },
+  "alwaysHeadsUp": {
+    "title": "L’iPhone va te redemander pour la localisation cette semaine.",
+    "body": "Choisis « Toujours autoriser » et les check-ins continuent depuis ta poche.",
+    "bodyGym": "Choisis « Toujours autoriser » et {{gym}} continue de compter depuis ta poche.",
+    "dismiss": "Fermer"
+  },
+  "alwaysLost": {
+    "title": "Le check-in auto est coupé",
+    "body": "Tes passages à la salle avec POWR fermé ne rapportent rien. Trois touches pour le remettre.",
+    "bodyGym": "Tes passages à {{gym}} avec POWR fermé ne rapportent rien. Trois touches pour le remettre.",
+    "cta": "LE RÉACTIVER"
   }
 }

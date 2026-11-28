@@ -229,7 +229,7 @@ describe('the fail-open correction: a late session must fix the ROUTE too', () =
       latest = session;
       if (session && event === 'INITIAL_SESSION' && failedOpen) {
         failedOpen = false;
-        router.replace(session.user.user_metadata?.onboarding_complete ? '/(tabs)' : '/onboarding-permission');
+        router.replace(session.user.user_metadata?.onboarding_complete ? '/(tabs)' : '/onboarding-activities');
       }
     };
 
@@ -258,7 +258,7 @@ describe('the fail-open correction: a late session must fix the ROUTE too', () =
     const a = makeAuth(() => Promise.reject(LOCKED));
     await a.done;
     a.emit('INITIAL_SESSION', MID_ONBOARDING);
-    expect(a.routes).toEqual(['/onboarding-permission']);
+    expect(a.routes).toEqual(['/onboarding-activities']);
   });
 
   it('does NOT navigate when the bootstrap was healthy — index already routed', async () => {

@@ -66,6 +66,7 @@ const EXACT: Record<string, string> = {
     'Location permission granted': 'points:transaction.locationGranted',
     'Wearable connected': 'points:transaction.wearableConnected',
     'Health data connected': 'points:transaction.healthConnected',
+    'Auto check-in turned on': 'points:transaction.autoCheckIn',
     // vault release (claim_vault_deposits / the auto-release sweep)
     'Vault unlocked': 'points:transaction.vaultUnlocked',
     // referrals: live triggers, then the June 2026 award_referral

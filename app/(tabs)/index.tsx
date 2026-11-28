@@ -45,6 +45,7 @@ import { HeaderActions } from '@/components/HeaderActions';
 import { WearableChip } from '@/components/WearableChip';
 import { HealthGapBanner } from '@/components/HealthGapBanner';
 import { SetupHealthBanner } from '@/components/SetupHealthBanner';
+import { AlwaysHeadsUpCard } from '@/components/home/AlwaysHeadsUpCard';
 import NotificationPrimeSheet from '@/components/NotificationPrimeSheet';
 import LocationPrimeSheet from '@/components/LocationPrimeSheet';
 import HealthPrimeSheet from '@/components/HealthPrimeSheet';
@@ -674,6 +675,11 @@ export default function HomeScreen() {
                     now. Inline, not a modal — the three prime sheets below
                     already queue behind one another. */}
                 <SetupHealthBanner />
+
+                {/* Week one after granting "Always": iOS will ask again by
+                    itself, and this is the only place to say so beforehand.
+                    The same slot offers the fix if it is then lost. */}
+                <AlwaysHeadsUpCard />
 
                 {/* Home opens on your own progress; the Series sits under it as one
                     block. Only what can't wait comes up here: a moment that's on

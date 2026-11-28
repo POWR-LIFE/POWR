@@ -39,6 +39,17 @@
     "picker": {
       "title": "Pick your primary source",
       "body": "You've connected more than one. Choose which POWR should use as the source of truth for points."
+    },
+    "eyebrowConnected": "{{source}} CONNECTED",
+    "headlineWeek": "Your week,\n<gold>already in.</gold>",
+    "stats": {
+      "sessions": "SESSIONS",
+      "streak": "DAY STREAK"
+    },
+    "wearable": {
+      "ask": "Also wear one of these?",
+      "more": "MORE",
+      "connected": "{{name}} connected"
     }
   },
   "wearables": {
@@ -69,7 +80,8 @@
     "stepsCounting": "{{steps}} steps already counting",
     "connected": "Connected — your data is flowing",
     "sourcesIos": "Apple Watch + anything that writes to Apple Health",
-    "sourcesAndroid": "Google Fit, Galaxy & Pixel Watch & more"
+    "sourcesAndroid": "Google Fit, Galaxy & Pixel Watch & more",
+    "example": "EXAMPLE DAY"
   },
   "viaPhone": {
     "close": "Close",

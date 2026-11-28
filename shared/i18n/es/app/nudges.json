@@ -175,5 +175,17 @@
   "openBoard": {
     "takeFailed": "No se ha podido aceptar ese reto",
     "fallbackCreator": "Un miembro de POWR"
+  },
+  "alwaysHeadsUp": {
+    "title": "El iPhone te preguntará por la ubicación esta semana.",
+    "body": "Elige «Permitir siempre» y los check-ins seguirán contando desde el bolsillo.",
+    "bodyGym": "Elige «Permitir siempre» y {{gym}} seguirá contando desde el bolsillo.",
+    "dismiss": "Cerrar"
+  },
+  "alwaysLost": {
+    "title": "El check-in automático está desactivado",
+    "body": "Las visitas al gimnasio con POWR cerrado no suman nada. Con tres toques vuelve a funcionar.",
+    "bodyGym": "Las visitas a {{gym}} con POWR cerrado no suman nada. Con tres toques vuelve a funcionar.",
+    "cta": "VOLVER A ACTIVARLO"
   }
 }

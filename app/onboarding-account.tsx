@@ -1,7 +1,7 @@
 import { useAuth } from '@/context/AuthContext';
 import { FontAwesome, Ionicons } from '@expo/vector-icons';
 import { Image } from 'expo-image';
-import { useRouter } from 'expo-router';
+import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Animated, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { Trans, useTranslation } from 'react-i18next';
@@ -87,6 +87,10 @@ export default function OnboardingAccountScreen() {
     const { signInWithGoogle, signInWithApple, session } = useAuth();
     const didNavigate = useRef(false);
     const { t } = useTranslation();
+    // Opened from the welcome screen's LOG IN: same three ways in, worded for
+    // someone coming back, and email goes to its sign-in form.
+    const params = useLocalSearchParams<{ mode?: string }>();
+    const returning = params.mode === 'login';
 
     useEffect(() => {
         if (!session || didNavigate.current) return;
@@ -167,7 +171,9 @@ export default function OnboardingAccountScreen() {
 
                     {/* Headline */}
                     <View style={styles.headlineRow}>
-                        <Text style={[styles.headline, styles.headlineGold]}>{t('auth:account.headline')}</Text>
+                        <Text style={[styles.headline, styles.headlineGold]}>
+                            {returning ? t('auth:account.headlineLogin') : t('auth:account.headline')}
+                        </Text>
                     </View>
                 </Animated.View>
 
@@ -215,7 +221,7 @@ export default function OnboardingAccountScreen() {
                             styles.authButton,
                             (pressed || loadingMethod === 'email') && styles.authButtonPressed,
                         ]}
-                        onPress={() => handleAuth('email')}
+                        onPress={() => handleAuth(returning ? 'login' : 'email')}
                         disabled={loadingMethod !== null}
                     >
                         <View style={[styles.authIconWrap, styles.authIconAbsolute]}>
@@ -225,7 +231,7 @@ export default function OnboardingAccountScreen() {
                             }
                         </View>
                         <Text style={styles.authLabel}>
-                            {t(AUTH_OPTIONS.find(o => o.id === 'email')!.label)}
+                            {returning ? t('auth:account.option.emailLogin') : t(AUTH_OPTIONS.find(o => o.id === 'email')!.label)}
                         </Text>
                     </Pressable>
 
@@ -242,11 +248,13 @@ export default function OnboardingAccountScreen() {
                 style={[styles.bottom, { paddingBottom: insets.bottom + 28, opacity: buttonsFade }]}
             >
                 <StepDots current={dotIndexFor('/onboarding-account')} />
-                <Pressable onPress={() => handleAuth('login')}>
-                    <Text style={styles.footerText}>
-                        <Trans i18nKey="auth:account.footer" components={{ action: <Text style={styles.footerLink} /> }} />
-                    </Text>
-                </Pressable>
+                {!returning && (
+                    <Pressable onPress={() => handleAuth('login')}>
+                        <Text style={styles.footerText}>
+                            <Trans i18nKey="auth:account.footer" components={{ action: <Text style={styles.footerLink} /> }} />
+                        </Text>
+                    </Pressable>
+                )}
             </Animated.View>
         </View>
     );

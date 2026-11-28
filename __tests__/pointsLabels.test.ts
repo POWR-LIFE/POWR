@@ -36,6 +36,7 @@ const SAMPLES: Sample[] = [
     { key: 'locationGranted', stored: 'Location permission granted', ctx: { kind: 'bonus' } },
     { key: 'wearableConnected', stored: 'Wearable connected', ctx: { kind: 'bonus' } },
     { key: 'healthConnected', stored: 'Health data connected', ctx: { kind: 'bonus' } },
+    { key: 'autoCheckIn', stored: 'Auto check-in turned on', ctx: { kind: 'bonus' } },
     // vault release
     { key: 'vaultUnlocked', stored: 'Vault unlocked', ctx: { kind: 'bonus', source: 'vault_release' } },
     // referrals and invites

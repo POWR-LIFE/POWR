@@ -12,6 +12,7 @@ import { clearDeviceWakeTicket, ensureDeviceWakeTicket, readStoredSession } from
 import { claimDevice, confirmDeviceTransfer, getDeviceId } from '@/lib/deviceLock';
 import { reportLocationPermission } from '@/lib/locationPermission';
 import { reportUserCountry } from '@/lib/country';
+import { ONBOARDING_RESUME_ROUTE } from '@/lib/onboarding/flow';
 import i18n from '@/lib/i18n';
 import { authErrorMessage } from '@/lib/i18n/serverText';
 import { reportUserLanguage } from '@/lib/i18n/reportLanguage';
@@ -453,7 +454,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
                 bootstrapFailedOpenRef.current = false;
                 console.warn('[Auth] INITIAL_SESSION arrived after a failed-open bootstrap — correcting the route.');
                 const onboardingComplete = session.user.user_metadata?.onboarding_complete;
-                router.replace(onboardingComplete ? '/(tabs)' : '/onboarding-permission');
+                router.replace(onboardingComplete ? '/(tabs)' : ONBOARDING_RESUME_ROUTE);
             }
             // Device-lock check on a fresh session only (a token refresh keeps the
             // same binding, so re-checking every hour would be wasted work).
