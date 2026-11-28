@@ -18,7 +18,8 @@
     "invite": {
       "label": "Code d’invitation (facultatif)",
       "placeholder": "CODE À 8 CARACTÈRES",
-      "helper": "Tu as reçu un code ? Vous gagnerez tous les deux des POWR après ta première séance."
+      "helper": "Tu as reçu un code ? Vous gagnerez tous les deux des POWR après ta première séance.",
+      "ask": "Tu as un code d’invitation ?"
     },
     "continue": "CONTINUER",
     "errors": {
@@ -39,19 +40,16 @@
     }
   },
   "activities": {
-    "eyebrow": "PRESQUE FINI",
-    "headline": "Choisis tes activités",
-    "subhead": {
-      "observed_one": "Ton appareil a déjà repéré {{labels}} — c’est coché. Ajuste si tu veux, jusqu’à {{max}}.",
-      "observed_other": "Ton appareil a déjà repéré {{labels}} — c’est coché. Ajuste si tu veux, jusqu’à {{max}}.",
-      "default": "Choisis jusqu’à {{max}} activités que tu pratiques vraiment. La salle est cochée d’office — décoche-la si ce n’est pas ton truc."
-    },
+    "eyebrow": "TES ACTIVITÉS",
+    "headline": "Qu’est-ce qui te <gold>fait bouger ?</gold>",
     "hint": {
       "pickOne": "Choisis au moins une activité",
       "roomLeft_one": "Tu peux encore ajouter {{count}} activité — ou continuer",
-      "roomLeft_other": "Tu peux encore ajouter {{count}} activités — ou continuer"
+      "roomLeft_other": "Tu peux encore ajouter {{count}} activités — ou continuer",
+      "full": "Ça fait {{max}}. Retires-en une pour changer."
     },
-    "continue": "CONTINUER"
+    "continue": "CONTINUER",
+    "body": "Choisis-en jusqu’à {{max}}. Elles deviennent tes anneaux."
   },
   "picker": {
     "searchPlaceholder": "Rechercher — padel, boxe, zumba…",
@@ -64,7 +62,8 @@
     "manual": {
       "heading": "À SAISIR TOI-MÊME",
       "sub": "Elles comptent aussi — saisis-les en un geste. <cta>Ajoute ta montre connectée</cta> et elles seront suivies automatiquement."
-    }
+    },
+    "autoTag": "AUTO"
   },
   "gym": {
     "eyebrow": "OÙ TU T’ENTRAÎNES",
@@ -73,7 +72,8 @@
     "searchPlaceholder": "Cherche ta salle",
     "empty": {
       "noMatch": "Aucune salle ne correspond à ta recherche.",
-      "noneNearby": "Aucune salle trouvée près de toi — cherche-la par son nom."
+      "noneNearby": "Aucune salle trouvée près de toi — cherche-la par son nom.",
+      "searchPrompt": "Tape le nom de ta salle pour la trouver."
     },
     "request": {
       "prompt": "Ta salle n’y est pas ? <cta>Demande-la</cta>",
@@ -87,8 +87,21 @@
     },
     "cta": {
       "continue": "CONTINUER",
-      "skip": "PLUS TARD"
-    }
+      "skip": "PLUS TARD",
+      "useLocation": "UTILISER MA POSITION",
+      "searchInstead": "Chercher par nom à la place",
+      "mine": "C’EST MA SALLE",
+      "without": "Continuer sans salle",
+      "openSettings": "Activer la localisation dans Réglages",
+      "useLocationInstead": "Utiliser ma position à la place"
+    },
+    "headlineFind": "Trouve <gold>la tienne.</gold>",
+    "eyebrowCount_one": "{{formatted}} SALLE SUR LA CARTE",
+    "eyebrowCount_other": "{{formatted}} SALLES SUR LA CARTE",
+    "eyebrowNear_one": "{{count}} SALLE PRÈS DE TOI",
+    "eyebrowNear_other": "{{count}} SALLES PRÈS DE TOI",
+    "locationOff": "La localisation est coupée, alors cherche-la par son nom. Les check-ins en ont besoin.",
+    "byName": "Cherche-la par son nom, ou utilise ta position pour voir celles qui sont proches."
   },
   "achievement": {
     "ring": {
@@ -139,6 +152,103 @@
         "body": "Vérifie ta connexion et réessaie — le code ne peut être appliqué que maintenant, pendant l’inscription.",
         "retry": "Réessayer"
       }
+    },
+    "banked": "DÉJÀ EN POCHE · {{points}} POWR",
+    "headlineSet": "C’est prêt, <gold>{{name}}.</gold>",
+    "headlineSetNoName": "C’est <gold>prêt.</gold>",
+    "toNextLevel": "{{points}} avant le Niveau {{level}}",
+    "recap": {
+      "noGym": "Pas encore de salle",
+      "autoNotSet": "Check-in auto non défini",
+      "healthDays_one": "{{count}} jour récupéré",
+      "healthDays_other": "{{count}} jours récupérés",
+      "connected": "Connectée",
+      "notConnected": "Non connectée",
+      "alerts": "Alertes"
+    },
+    "headsUp": {
+      "title": "L’iPhone redemandera dans quelques jours.",
+      "body": "Choisis « Toujours autoriser » pour garder les check-ins.",
+      "optionDowngrade": "Autoriser lorsque l’app est active",
+      "optionKeep": "Toujours autoriser"
     }
+  },
+  "steps": {
+    "you": "Toi",
+    "move": "Bouge",
+    "gym": "Ta salle",
+    "auto": "Check-in auto",
+    "connect": "Connecte",
+    "alerts": "Alertes",
+    "done": "Terminé"
+  },
+  "card": {
+    "built": "Carte créée à {{percent}} %",
+    "flipHint": "Touche pour la retourner",
+    "level": "NIVEAU {{level}}",
+    "streak_one": "SÉRIE DE {{count}} JOUR",
+    "streak_other": "SÉRIE DE {{count}} JOURS",
+    "namePlaceholder": "Ton nom",
+    "handlePlaceholder": "pseudo",
+    "a11y": "Ta carte POWR. {{name}}, {{balance}} POWR. Touche deux fois pour la retourner.",
+    "auto": {
+      "on": "CHECK-IN AUTO ACTIVÉ",
+      "later": "ON TE DEMANDE À LA SALLE",
+      "off": "SEULEMENT AVEC POWR OUVERT",
+      "locationOff": "LOCALISATION COUPÉE",
+      "onPlain": "Check-in auto activé",
+      "laterPlain": "On te demande à la salle",
+      "offPlain": "Seulement avec POWR ouvert",
+      "locationOffPlain": "Localisation coupée"
+    },
+    "back": {
+      "gym": "TA SALLE",
+      "auto": "CHECK-IN AUTO",
+      "health": "SANTÉ",
+      "alerts": "ALERTES",
+      "moves": "ACTIVITÉS",
+      "wearable": "MONTRE",
+      "notSet": "Non défini",
+      "none": "Aucune",
+      "on": "Activé",
+      "off": "Coupé",
+      "foot": "CE QUE TU AS ACTIVÉ"
+    }
+  },
+  "auto": {
+    "eyebrowAny": "N’IMPORTE QUELLE SALLE DE LA CARTE",
+    "headline": "Tu entres.\n<gold>Ça compte.</gold>",
+    "push": {
+      "atGym": "{{gym}}. Séance lancée."
+    },
+    "choice": {
+      "alwaysIos": "Toujours",
+      "alwaysAndroid": "Toujours autoriser",
+      "whileUsingIos": "Lorsque l’app est active",
+      "whileUsingAndroid": "Seulement si l’app est ouverte",
+      "alwaysMeans": "Compte depuis ta poche",
+      "whileUsingMeans": "Seulement avec POWR ouvert"
+    },
+    "cta": {
+      "turnOn": "ACTIVER LE CHECK-IN AUTO",
+      "later": "Demande-moi plutôt à la salle"
+    },
+    "bonus": "+30 POWR",
+    "hint": "« Toujours autoriser » garde les check-ins automatiques",
+    "fix": {
+      "eyebrow": "PLUS QU’UN RÉGLAGE",
+      "headline": "Règle-la sur <gold>Toujours.</gold>",
+      "body": "L’iPhone n’affiche cette demande qu’une fois. D’ici, c’est trois touches.",
+      "step1": "Ouvre Réglages",
+      "step2": "Position",
+      "step2Now": "App active",
+      "step3": "Choisis Toujours",
+      "remind": "Rappelle-le-moi à la salle"
+    }
+  },
+  "alerts": {
+    "body": "Une séance validée, une série en danger. Tu peux couper chaque alerte quand tu veux.",
+    "hint": "« Autoriser », pour savoir dès que tu gagnes",
+    "pushAtGym": "48 min à {{gym}} — +50 POWR en poche."
   }
 }

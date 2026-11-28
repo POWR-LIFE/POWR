@@ -26,6 +26,7 @@ import i18n from '@/lib/i18n';
 import { authErrorMessage } from '@/lib/i18n/serverText';
 import { supabase } from '@/lib/supabase';
 import { useLocalSearchParams, useRouter } from 'expo-router';
+import { ONBOARDING_RESUME_ROUTE } from '@/lib/onboarding/flow';
 import * as Linking from 'expo-linking';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -89,7 +90,7 @@ export default function SignupConfirmedScreen() {
                     return;
                 }
                 // Confirmed and signed in — pick up onboarding where signup leaves off.
-                router.replace('/onboarding-permission');
+                router.replace(ONBOARDING_RESUME_ROUTE);
             } catch (e: unknown) {
                 setExchangeError(e instanceof Error ? authErrorMessage(e, i18n.t('auth:signupConfirmed.error.exchangeFailed')) : i18n.t('auth:signupConfirmed.error.exchangeFailed'));
                 setScreen('error');

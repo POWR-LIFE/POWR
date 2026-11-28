@@ -229,6 +229,7 @@
     "locationGranted": "Location permission granted",
     "wearableConnected": "Wearable connected",
     "healthConnected": "Health data connected",
+    "autoCheckIn": "Auto check-in turned on",
     "vaultUnlocked": "Vault unlocked",
     "friendJoined": "Your friend joined POWR",
     "friendFirstWorkout": "Your friend logged their first workout",

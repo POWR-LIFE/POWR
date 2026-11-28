@@ -1,14 +1,22 @@
 /**
- * Android-variant render tests for the permission-priming screens. jest-expo
- * runs as iOS by default and the sibling suite asserts the iOS mocks; here
- * Platform.OS is stubbed to 'android' (it's a getter, hence spyOn) to verify
- * Android users get the Android dialog mocks, the settings radio list, the
- * platform CTA labels and the battery-optimization follow-up.
+ * Android-variant render tests for the Auto check-in and Alerts steps.
+ * jest-expo runs as iOS by default and the sibling suite asserts that side;
+ * here Platform.OS is stubbed to 'android'.
+ *
+ * Android is the same step in the same place, but its "all the time" request
+ * opens the system's own location list rather than a one-time dialog — so a
+ * member who comes back without choosing it stays on the page with an escape
+ * link (there is no spent prompt to route around), and the battery-exemption
+ * page still follows a grant.
  */
 
-import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import { act, configure, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import React from 'react';
-import { Alert, Animated, Platform } from 'react-native';
+
+// The suite shares its workers with ~230 others; the default 1 s wait for a
+// first render is a wall-clock budget and has been starved into a false failure.
+configure({ asyncUtilTimeout: 5000 });
+import { Animated, Platform } from 'react-native';
 
 const noopAnimation = { start: jest.fn(), stop: jest.fn(), reset: jest.fn() } as any;
 beforeAll(() => {
@@ -30,16 +38,14 @@ jest.mock('react-native-safe-area-context', () => ({
     useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }),
 }));
 
-jest.mock('@/components/GeometricBackground', () => {
+jest.mock('@/components/PermissionFixScreen', () => {
     const React = require('react');
-    const { View } = require('react-native');
-    return { __esModule: true, default: () => React.createElement(View) };
-});
-
-jest.mock('@/components/MagicRings', () => {
-    const React = require('react');
-    const { View } = require('react-native');
-    return { __esModule: true, default: () => React.createElement(View) };
+    const { Pressable, Text } = require('react-native');
+    return {
+        __esModule: true,
+        default: ({ kind, onClose }: { kind: string | null; onClose: () => void }) =>
+            kind ? React.createElement(Pressable, { onPress: onClose }, React.createElement(Text, null, `fix:${kind}`)) : null,
+    };
 });
 
 jest.mock('@expo/vector-icons', () => {
@@ -61,14 +67,16 @@ jest.mock('expo-notifications', () => ({
 }));
 
 jest.mock('@/lib/api/points', () => ({
-    awardBonus: jest.fn().mockResolvedValue({ earned: 20 }),
+    awardBonus: jest.fn().mockResolvedValue({ earned: 30 }),
 }));
 
 jest.mock('@/lib/batteryOptimization', () => ({
-    hasPromptedBatteryOptimization: jest.fn().mockResolvedValue(true),
+    hasPromptedBatteryOptimization: jest.fn(),
     markBatteryOptimizationPrompted: jest.fn().mockResolvedValue(undefined),
     requestBatteryOptimizationExemption: jest.fn().mockResolvedValue(undefined),
 }));
+
+jest.mock('@/context/GeofenceContext', () => ({ armAfterPermissionGrant: jest.fn().mockResolvedValue(undefined) }));
 
 const mockRequestPermissions = jest.fn();
 jest.mock('@/context/NotificationsContext', () => ({
@@ -79,183 +87,116 @@ jest.mock('@/lib/notificationPrompt', () => ({
     recordOnboardingDeclined: jest.fn().mockResolvedValue(undefined),
 }));
 
+jest.mock('@/lib/locationPrompt', () => ({
+    recordLocationOnboardingDeclined: jest.fn().mockResolvedValue(undefined),
+    recordAlwaysDeferredToGym: jest.fn().mockResolvedValue(undefined),
+    recordAlwaysGranted: jest.fn().mockResolvedValue(undefined),
+}));
+
+jest.mock('@/lib/api/onboardingSync', () => ({ setOnboardingOwnsBackfill: jest.fn() }));
+jest.mock('@/lib/analytics', () => ({ trackEvent: jest.fn() }));
+
 import * as Location from 'expo-location';
 import * as Notifications from 'expo-notifications';
-import {
-    hasPromptedBatteryOptimization,
-    requestBatteryOptimizationExemption,
-} from '@/lib/batteryOptimization';
-import OnboardingPermissionScreen from '@/app/onboarding-permission';
-import OnboardingPermissionBackgroundScreen from '@/app/onboarding-permission-background';
-import OnboardingNotificationsScreen from '@/app/onboarding-notifications';
+import { awardBonus } from '@/lib/api/points';
+import { hasPromptedBatteryOptimization, markBatteryOptimizationPrompted } from '@/lib/batteryOptimization';
+import { recordAlwaysDeferredToGym, recordLocationOnboardingDeclined } from '@/lib/locationPrompt';
+import OnboardingPermissionBackgroundScreen from '@/app/(onboarding)/onboarding-permission-background';
+import OnboardingNotificationsScreen from '@/app/(onboarding)/onboarding-notifications';
 
 const asMock = (fn: unknown) => fn as jest.Mock;
 
 beforeEach(() => {
     jest.clearAllMocks();
-    asMock(Location.getForegroundPermissionsAsync).mockResolvedValue({ status: 'undetermined' });
-    asMock(Location.getBackgroundPermissionsAsync).mockResolvedValue({ status: 'undetermined' });
-    asMock(Location.requestForegroundPermissionsAsync).mockResolvedValue({ status: 'granted' });
+    jest.useRealTimers();
+    asMock(Location.getForegroundPermissionsAsync).mockResolvedValue({ status: 'granted', canAskAgain: true });
+    asMock(Location.getBackgroundPermissionsAsync).mockResolvedValue({ status: 'undetermined', canAskAgain: true });
+    asMock(Location.requestForegroundPermissionsAsync).mockResolvedValue({ status: 'granted', canAskAgain: true, android: { accuracy: 'fine' } });
     asMock(Location.requestBackgroundPermissionsAsync).mockResolvedValue({ status: 'granted' });
     asMock(Notifications.getPermissionsAsync).mockResolvedValue({ status: 'undetermined' });
     asMock(hasPromptedBatteryOptimization).mockResolvedValue(true);
     mockRequestPermissions.mockResolvedValue(true);
 });
 
-describe('foreground location screen on Android', () => {
-    it('shows the Android dialog mock with the accuracy selector and coaches "While using the app"', async () => {
-        render(<OnboardingPermissionScreen />);
-        expect(screen.getByText('Allow POWR to access this device’s location?')).toBeTruthy();
-        expect(screen.getByText('While using the app')).toBeTruthy();
-        expect(screen.getByText('Only this time')).toBeTruthy();
-        expect(screen.getByText('Precise')).toBeTruthy();
-        expect(screen.getByText('Approximate')).toBeTruthy();
-        expect(screen.getByText('ALLOW LOCATION')).toBeTruthy();
-        await waitFor(() => expect(Location.getForegroundPermissionsAsync).toHaveBeenCalled());
+describe('Auto check-in step on Android', () => {
+    it('names the two options the way Android does', async () => {
+        render(<OnboardingPermissionBackgroundScreen />);
+        expect(await screen.findByText('All the time')).toBeTruthy();
+        expect(screen.getByText('Only while in use')).toBeTruthy();
+        expect(screen.getByText('TURN ON AUTO CHECK-IN')).toBeTruthy();
+        expect(screen.getByText('+30 POWR')).toBeTruthy();
     });
 
-    it('advances to the background page on a precise grant without nagging', async () => {
-        const alertSpy = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
-        asMock(Location.requestForegroundPermissionsAsync).mockResolvedValue({
-            status: 'granted',
-            canAskAgain: true,
-            android: { accuracy: 'fine' },
-        });
-        render(<OnboardingPermissionScreen />);
-        await waitFor(() => expect(Location.getForegroundPermissionsAsync).toHaveBeenCalled());
+    it('stays on the page with an escape link when they come back without "all the time"', async () => {
+        asMock(Location.requestBackgroundPermissionsAsync).mockResolvedValue({ status: 'denied', canAskAgain: true });
+        render(<OnboardingPermissionBackgroundScreen />);
+        fireEvent.press(await screen.findByText('TURN ON AUTO CHECK-IN'));
 
-        fireEvent.press(screen.getByText('ALLOW LOCATION'));
-        await waitFor(() =>
-            expect(mockRouter.push).toHaveBeenCalledWith('/onboarding-permission-background'),
-        );
-        expect(alertSpy).not.toHaveBeenCalled();
-        alertSpy.mockRestore();
+        // No Settings walkthrough: Android's request IS the settings list, and
+        // the button opens it again.
+        expect(await screen.findByText('Continue without allowing')).toBeTruthy();
+        expect(screen.queryByText('Choose Always')).toBeNull();
+        expect(screen.getByText('TURN ON AUTO CHECK-IN')).toBeTruthy();
+        expect(mockRouter.push).not.toHaveBeenCalled();
+        expect(awardBonus).not.toHaveBeenCalled();
+
+        fireEvent.press(screen.getByText('Continue without allowing'));
+        expect(recordLocationOnboardingDeclined).toHaveBeenCalled();
+        expect(mockRouter.push).toHaveBeenCalledWith('/onboarding-health');
     });
 
-    it('steers an "Approximate" grant back to Precise via a re-shown dialog', async () => {
-        const alertSpy = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
-        asMock(Location.requestForegroundPermissionsAsync).mockResolvedValue({
-            status: 'granted',
-            canAskAgain: true,
-            android: { accuracy: 'coarse' },
-        });
-        render(<OnboardingPermissionScreen />);
-        await waitFor(() => expect(Location.getForegroundPermissionsAsync).toHaveBeenCalled());
+    it('follows a grant with the battery-exemption page, once, then moves on', async () => {
+        jest.useFakeTimers();
+        asMock(hasPromptedBatteryOptimization).mockResolvedValue(false);
+        render(<OnboardingPermissionBackgroundScreen />);
+        fireEvent.press(await screen.findByText('TURN ON AUTO CHECK-IN'));
 
-        fireEvent.press(screen.getByText('ALLOW LOCATION'));
-        await waitFor(() =>
-            expect(alertSpy).toHaveBeenCalledWith(
-                'Turn on Precise location',
-                expect.any(String),
-                expect.any(Array),
-            ),
-        );
-        // Not advanced yet — the nudge owns the moment
+        await waitFor(() => expect(awardBonus).toHaveBeenCalledWith('location_always'));
+        await act(async () => { jest.advanceTimersByTime(800); });
+        expect(await screen.findByText('fix:battery')).toBeTruthy();
+        expect(markBatteryOptimizationPrompted).toHaveBeenCalled();
         expect(mockRouter.push).not.toHaveBeenCalled();
 
-        // "Fix it" re-fires the OS dialog (selector re-shown), then advances
-        const buttons = alertSpy.mock.calls[0][2] as Array<{ text: string; onPress?: () => void }>;
-        await buttons.find((b) => b.text === 'Fix it')!.onPress!();
-        expect(Location.requestForegroundPermissionsAsync).toHaveBeenCalledTimes(2);
-        expect(mockRouter.push).toHaveBeenCalledWith('/onboarding-permission-background');
-        alertSpy.mockRestore();
+        // Allowed, skipped or backed out — every exit continues the journey.
+        fireEvent.press(screen.getByText('fix:battery'));
+        expect(mockRouter.push).toHaveBeenCalledWith('/onboarding-health');
     });
 
-    it('lets the user continue with Approximate via "Later"', async () => {
-        const alertSpy = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
-        asMock(Location.requestForegroundPermissionsAsync).mockResolvedValue({
-            status: 'granted',
-            canAskAgain: false,
-            android: { accuracy: 'coarse' },
-        });
-        render(<OnboardingPermissionScreen />);
-        await waitFor(() => expect(Location.getForegroundPermissionsAsync).toHaveBeenCalled());
+    it('goes straight on after a grant when the battery page has been shown before', async () => {
+        jest.useFakeTimers();
+        render(<OnboardingPermissionBackgroundScreen />);
+        fireEvent.press(await screen.findByText('TURN ON AUTO CHECK-IN'));
+        await waitFor(() => expect(awardBonus).toHaveBeenCalledWith('location_always'));
+        await act(async () => { jest.advanceTimersByTime(800); });
+        await waitFor(() => expect(mockRouter.push).toHaveBeenCalledWith('/onboarding-health'));
+        expect(screen.queryByText('fix:battery')).toBeNull();
+    });
 
-        fireEvent.press(screen.getByText('ALLOW LOCATION'));
-        await waitFor(() => expect(alertSpy).toHaveBeenCalled());
-
-        const buttons = alertSpy.mock.calls[0][2] as Array<{ text: string; onPress?: () => void }>;
-        await buttons.find((b) => b.text === 'Later')!.onPress!();
-        expect(mockRouter.push).toHaveBeenCalledWith('/onboarding-permission-background');
-        alertSpy.mockRestore();
+    it('offers "ask me at the gym" here too', async () => {
+        render(<OnboardingPermissionBackgroundScreen />);
+        fireEvent.press(await screen.findByText('Ask me at the gym instead'));
+        expect(recordAlwaysDeferredToGym).toHaveBeenCalled();
+        expect(Location.requestBackgroundPermissionsAsync).not.toHaveBeenCalled();
+        expect(mockRouter.push).toHaveBeenCalledWith('/onboarding-health');
     });
 });
 
-describe('background location screen on Android', () => {
-    it('shows the settings radio-list mock coaching "Allow all the time"', async () => {
-        render(<OnboardingPermissionBackgroundScreen />);
-        expect(screen.getByText('Location permission')).toBeTruthy();
-        expect(screen.getByText('Location access for this app')).toBeTruthy();
-        expect(screen.getByText('Allow all the time')).toBeTruthy();
-        expect(screen.getByText('Allow only while using the app')).toBeTruthy();
-        expect(screen.getByText('ALLOW ALL THE TIME')).toBeTruthy();
-        await waitFor(() => expect(Location.getBackgroundPermissionsAsync).toHaveBeenCalled());
-    });
-
-    it('requests background and continues to gym (battery ask already handled)', async () => {
-        render(<OnboardingPermissionBackgroundScreen />);
-        await waitFor(() => expect(Location.getBackgroundPermissionsAsync).toHaveBeenCalled());
-
-        fireEvent.press(screen.getByText('ALLOW ALL THE TIME'));
-        await waitFor(() => expect(mockRouter.push).toHaveBeenCalledWith('/onboarding-wearables'));
-        expect(Location.requestBackgroundPermissionsAsync).toHaveBeenCalled();
-    });
-
-    it('offers the battery-optimization exemption once on its primed page, then continues to gym', async () => {
-        asMock(hasPromptedBatteryOptimization).mockResolvedValue(false);
-
-        render(<OnboardingPermissionBackgroundScreen />);
-        await waitFor(() => expect(Location.getBackgroundPermissionsAsync).toHaveBeenCalled());
-
-        fireEvent.press(screen.getByText('ALLOW ALL THE TIME'));
-
-        // The primed page takes over — the same surface every other permission
-        // in the journey gets, not a system alert.
-        expect(await screen.findByText('ALLOW UNRESTRICTED')).toBeTruthy();
-        expect(screen.getByText('sleep on it.')).toBeTruthy();
-        expect(screen.getByText('Ignore battery optimisations?')).toBeTruthy();
-        // It owns the moment — the journey waits for an answer.
-        expect(mockRouter.push).not.toHaveBeenCalled();
-
-        fireEvent.press(screen.getByText('ALLOW UNRESTRICTED'));
-        await waitFor(() => expect(requestBatteryOptimizationExemption).toHaveBeenCalled());
-        await waitFor(() => expect(mockRouter.push).toHaveBeenCalledWith('/onboarding-wearables'));
-    });
-
-    it('continues to gym when the battery page is skipped with "Not now"', async () => {
-        asMock(hasPromptedBatteryOptimization).mockResolvedValue(false);
-
-        render(<OnboardingPermissionBackgroundScreen />);
-        await waitFor(() => expect(Location.getBackgroundPermissionsAsync).toHaveBeenCalled());
-
-        fireEvent.press(screen.getByText('ALLOW ALL THE TIME'));
-        fireEvent.press(await screen.findByText('Not now'));
-
-        await waitFor(() => expect(mockRouter.push).toHaveBeenCalledWith('/onboarding-wearables'));
-        expect(requestBatteryOptimizationExemption).not.toHaveBeenCalled();
-    });
-});
-
-describe('notifications screen on Android', () => {
-    it('shows the payoff push preview and the Android 13+ dialog mock', async () => {
+describe('Alerts step on Android', () => {
+    it('asks on the CTA and advances on a grant', async () => {
         render(<OnboardingNotificationsScreen />);
-        expect(screen.getByText('Session recorded')).toBeTruthy();
-        expect(screen.getByText('Allow POWR to send you notifications?')).toBeTruthy();
-        expect(screen.getByText('Allow')).toBeTruthy();
-        expect(screen.getByText('Don’t allow')).toBeTruthy();
-        expect(screen.getByText('ENABLE ALERTS')).toBeTruthy();
-        await waitFor(() => expect(Notifications.getPermissionsAsync).toHaveBeenCalled());
+        fireEvent.press(await screen.findByText('ENABLE ALERTS'));
+        await waitFor(() => expect(mockRequestPermissions).toHaveBeenCalledTimes(1));
+        await waitFor(() =>
+            expect(mockRouter.push).toHaveBeenCalledWith({ pathname: '/onboarding-achievement', params: {} }),
+        );
     });
 
-    it('auto-skips when the OS granted at install (Android 12 and below)', async () => {
+    it('skips the step where the system grants alerts without asking (Android 12 and older)', async () => {
         asMock(Notifications.getPermissionsAsync).mockResolvedValue({ status: 'granted' });
         render(<OnboardingNotificationsScreen />);
         await waitFor(() =>
-            expect(mockRouter.replace).toHaveBeenCalledWith({
-                pathname: '/onboarding-achievement',
-                params: {},
-            }),
+            expect(mockRouter.replace).toHaveBeenCalledWith({ pathname: '/onboarding-achievement', params: {} }),
         );
-        expect(mockRequestPermissions).toHaveBeenCalled();
+        expect(screen.queryByText('ENABLE ALERTS')).toBeNull();
     });
 });

@@ -6,10 +6,8 @@ import { PASSWORD_RESET_REDIRECT, supabase } from '@/lib/supabase';
 import GeometricBackground from '@/components/GeometricBackground';
 import { Image } from 'expo-image';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { Trans, useTranslation } from 'react-i18next';
-import AsyncStorage from '@react-native-async-storage/async-storage';
-import { normalizeMemberId } from '@/shared/memberId';
 import {
     ActivityIndicator,
     KeyboardAvoidingView,
@@ -39,7 +37,6 @@ export default function AuthEmailScreen() {
     const [mode, setMode] = useState<'signin' | 'signup'>(params.mode === 'signin' ? 'signin' : 'signup');
     const [email, setEmail] = useState('');
     const [password, setPassword] = useState('');
-    const [confirmPassword, setConfirmPassword] = useState('');
     const [focusedField, setFocusedField] = useState<string | null>(null);
     const [loading, setLoading] = useState(false);
     const [error, setError] = useState<string | null>(null);
@@ -48,24 +45,10 @@ export default function AuthEmailScreen() {
     const [resetSent, setResetSent] = useState(false);
     const [resetLoading, setResetLoading] = useState(false);
     const [showPassword, setShowPassword] = useState(false);
-    const [showConfirmPassword, setShowConfirmPassword] = useState(false);
-    // The invite code, asked for HERE because this is the last moment the
-    // friend still has the message they came from in reach. A link tap only
-    // carries `ref=` when the app was already installed; anyone who installed
-    // from the store arrives with nothing but what they can read and paste.
-    // Captured to the same `pending_referral_code` slot the deep link uses —
-    // onboarding-achievement is still the one place it is APPLIED (it needs a
-    // session), and it shows this code back as a confirmation.
-    const [inviteCode, setInviteCode] = useState('');
-    const [inviteFromLink, setInviteFromLink] = useState(false);
-
-    useEffect(() => {
-        AsyncStorage.getItem('pending_referral_code')
-            .then(code => {
-                if (code) { setInviteCode(code.toUpperCase()); setInviteFromLink(true); }
-            })
-            .catch(() => {});
-    }, []);
+    // Two fields, not four. The password has a show button, so there is no
+    // retype; and the invite code is asked once, on the profile step that
+    // follows (a code from an invite link is already stored and is untouched
+    // here). This was the slowest screen in onboarding: a median of 34 seconds.
 
     const handleSubmit = async () => {
         setError(null);
@@ -74,7 +57,6 @@ export default function AuthEmailScreen() {
         if (!password) { setError(t('auth:email.error.passwordRequired')); return; }
         if (mode === 'signup') {
             if (password.length < 6) { setError(t('auth:email.error.passwordTooShort')); return; }
-            if (password !== confirmPassword) { setError(t('auth:email.error.passwordMismatch')); return; }
         }
 
         setLoading(true);
@@ -86,13 +68,6 @@ export default function AuthEmailScreen() {
                 // set them is sent to the profile step before the tabs.
                 router.replace(await resumeOnboardingRoute(true));
             } else {
-                // Stash before the network call — a signup that succeeds but
-                // routes onward must not race the write, and a failed one keeps
-                // the code for the retry.
-                const code = normalizeMemberId(inviteCode);
-                if (code) await AsyncStorage.setItem('pending_referral_code', code).catch(() => {});
-                else if (inviteFromLink) await AsyncStorage.removeItem('pending_referral_code').catch(() => {});
-
                 const { error, needsConfirmation, alreadyRegistered } = await signUpWithEmail(email.trim(), password);
                 if (error) { setError(error); return; }
                 if (alreadyRegistered) {
@@ -338,66 +313,6 @@ export default function AuthEmailScreen() {
                                 : <Text style={styles.forgotLink}>{t('auth:email.forgotPassword')}</Text>
                             }
                         </Pressable>
-                    )}
-
-                    {mode === 'signup' && (
-                        <View style={styles.fieldGroup}>
-                            <Text style={styles.fieldLabel}>{t('auth:email.field.confirmPassword')}</Text>
-                            <View style={[
-                                styles.inputContainer,
-                                focusedField === 'confirm' && styles.inputFocused
-                            ]}>
-                                <TextInput
-                                    style={styles.inputBorderless}
-                                    placeholder={t('auth:email.placeholder.confirmPassword')}
-                                    placeholderTextColor="rgba(255,255,255,0.22)"
-                                    value={confirmPassword}
-                                    onChangeText={setConfirmPassword}
-                                    onFocus={() => setFocusedField('confirm')}
-                                    onBlur={() => setFocusedField(null)}
-                                    secureTextEntry={!showConfirmPassword}
-                                    autoComplete="new-password"
-                                />
-                                <Pressable 
-                                    style={styles.eyeIconAbsolute} 
-                                    onPress={() => setShowConfirmPassword(!showConfirmPassword)}
-                                    hitSlop={12}
-                                >
-                                    <Ionicons 
-                                        name={showConfirmPassword ? "eye-off" : "eye"} 
-                                        size={24} 
-                                        color="#FFFFFF" 
-                                    />
-                                </Pressable>
-                            </View>
-                        </View>
-                    )}
-
-                    {mode === 'signup' && (
-                        <View style={styles.fieldGroup}>
-                            <Text style={styles.fieldLabel}>{t('auth:email.field.inviteCode')}</Text>
-                            <TextInput
-                                style={[
-                                    styles.input,
-                                    styles.inviteInput,
-                                    focusedField === 'invite' && styles.inputFocused,
-                                ]}
-                                placeholder={t('auth:email.placeholder.inviteCode')}
-                                placeholderTextColor="rgba(255,255,255,0.22)"
-                                value={inviteCode}
-                                onChangeText={text => setInviteCode(text.toUpperCase())}
-                                onFocus={() => setFocusedField('invite')}
-                                onBlur={() => setFocusedField(null)}
-                                autoCapitalize="characters"
-                                autoCorrect={false}
-                                maxLength={8}
-                            />
-                            <Text style={styles.inviteHint}>
-                                {inviteFromLink
-                                    ? t('auth:email.inviteHint.fromLink')
-                                    : t('auth:email.inviteHint.manual')}
-                            </Text>
-                        </View>
                     )}
 
                     {/* Error */}

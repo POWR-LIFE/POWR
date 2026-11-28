@@ -13,8 +13,8 @@ export const SURFACES = [
         key: 'app', label: 'Member app', short: 'App', color: '#E8D200', ink: '#8a7600',
         blurb: 'iOS + Android, Expo. Ships by OTA (JS) or EAS build (native).',
         areas: [
-            { key: 'onboarding', label: 'Onboarding', paths: ['app/onboarding*.tsx', 'lib/onboarding/', 'components/onboarding/'],
-              features: ['Account & sign-up', 'Name + username', 'Profile + home gym', 'Activities pick', 'Health permission', 'Wearables step', 'Location priming (when in use)', 'Background location ask', 'Notification priming', 'Invite code', 'First achievement', 'Resume where they left off'] },
+            { key: 'onboarding', label: 'Onboarding', paths: ['app/onboarding*.tsx', 'app/(onboarding)/', 'lib/onboarding/', 'components/onboarding/'],
+              features: ['Account & sign-up', 'Name + username', 'Member card', 'Activities pick', 'Home gym + location on the map', 'Auto check-in (Always location)', 'Health permission', 'Wearables (side trip)', 'Notification priming', 'Invite code', 'Finale recap', 'Resume where they left off'] },
             { key: 'auth', label: 'Sign-in & account', paths: ['context/AuthContext.tsx', 'lib/authFresh.ts', 'lib/secureKeychain.ts', 'lib/deviceLock.ts'],
               features: ['Email sign-in', 'Password reset', 'Email change & confirmation', 'Session restore', 'Sign-out loop', 'Keychain / secure storage', 'One account per device', 'Device transfer', 'Delete account'] },
             { key: 'home', label: 'Home', paths: ['app/(tabs)/index.tsx', 'components/home/'],

@@ -18,7 +18,8 @@
     "invite": {
       "label": "Código de invitación (opcional)",
       "placeholder": "CÓDIGO DE 8 CARACTERES",
-      "helper": "¿Te han pasado un código? Los dos ganaréis POWR después de tu primer entreno."
+      "helper": "¿Te han pasado un código? Los dos ganaréis POWR después de tu primer entreno.",
+      "ask": "¿Tienes un código de invitación?"
     },
     "continue": "CONTINUAR",
     "errors": {
@@ -39,19 +40,16 @@
     }
   },
   "activities": {
-    "eyebrow": "YA CASI ESTÁ",
-    "headline": "Elige cómo te mueves",
-    "subhead": {
-      "observed_one": "Tu dispositivo ya registra {{labels}}: lo hemos marcado. Ajústalo si quieres, hasta {{max}}.",
-      "observed_other": "Tu dispositivo ya registra {{labels}}: los hemos marcado. Ajústalo si quieres, hasta {{max}}.",
-      "default": "Elige hasta {{max}} actividades que hagas de verdad. El gym viene marcado: desmárcalo si no es lo tuyo."
-    },
+    "eyebrow": "CÓMO TE MUEVES",
+    "headline": "¿Qué te <gold>mueve?</gold>",
     "hint": {
       "pickOne": "Elige al menos una actividad",
       "roomLeft_one": "Aún puedes añadir {{count}} actividad más, o seguir",
-      "roomLeft_other": "Aún puedes añadir {{count}} actividades más, o seguir"
+      "roomLeft_other": "Aún puedes añadir {{count}} actividades más, o seguir",
+      "full": "Ya tienes {{max}}. Quita una para cambiarla."
     },
-    "continue": "CONTINUAR"
+    "continue": "CONTINUAR",
+    "body": "Elige hasta {{max}}. Serán tus anillos."
   },
   "picker": {
     "searchPlaceholder": "Busca: pádel, boxeo, zumba…",
@@ -64,7 +62,8 @@
     "manual": {
       "heading": "REGÍSTRALO A MANO",
       "sub": "Estas también cuentan: regístralas con un toque. <cta>Conecta un wearable</cta> y se registrarán solas."
-    }
+    },
+    "autoTag": "AUTO"
   },
   "gym": {
     "eyebrow": "DÓNDE ENTRENAS",
@@ -73,7 +72,8 @@
     "searchPlaceholder": "Busca tu gimnasio",
     "empty": {
       "noMatch": "Ningún gimnasio coincide con tu búsqueda.",
-      "noneNearby": "No hemos encontrado gimnasios cerca de ti. Prueba a buscarlo por su nombre."
+      "noneNearby": "No hemos encontrado gimnasios cerca de ti. Prueba a buscarlo por su nombre.",
+      "searchPrompt": "Escribe el nombre de tu gimnasio para encontrarlo."
     },
     "request": {
       "prompt": "¿No encuentras tu centro? <cta>Solicítalo</cta>",
@@ -87,8 +87,21 @@
     },
     "cta": {
       "continue": "CONTINUAR",
-      "skip": "AHORA NO"
-    }
+      "skip": "AHORA NO",
+      "useLocation": "USAR MI UBICACIÓN",
+      "searchInstead": "Mejor buscarlo por su nombre",
+      "mine": "ESTE ES MI GIMNASIO",
+      "without": "Seguir sin gimnasio",
+      "openSettings": "Activar la ubicación en Ajustes",
+      "useLocationInstead": "Mejor usar mi ubicación"
+    },
+    "headlineFind": "Encuentra <gold>el tuyo.</gold>",
+    "eyebrowCount_one": "{{formatted}} GIMNASIO EN EL MAPA",
+    "eyebrowCount_other": "{{formatted}} GIMNASIOS EN EL MAPA",
+    "eyebrowNear_one": "{{count}} GIMNASIO CERCA DE TI",
+    "eyebrowNear_other": "{{count}} GIMNASIOS CERCA DE TI",
+    "locationOff": "La ubicación está desactivada, así que búscalo por su nombre. Los check-ins la necesitan activada.",
+    "byName": "Búscalo por su nombre, o usa tu ubicación para ver cuáles tienes cerca."
   },
   "achievement": {
     "ring": {
@@ -139,6 +152,103 @@
         "body": "Comprueba tu conexión y vuelve a intentarlo: el código solo se puede aplicar ahora, durante el registro.",
         "retry": "Reintentar"
       }
+    },
+    "banked": "ACUMULADO HASTA AHORA · {{points}} POWR",
+    "headlineSet": "Todo listo, <gold>{{name}}.</gold>",
+    "headlineSetNoName": "Todo <gold>listo.</gold>",
+    "toNextLevel": "{{points}} para el Nivel {{level}}",
+    "recap": {
+      "noGym": "Aún sin gimnasio",
+      "autoNotSet": "Check-in automático sin definir",
+      "healthDays_one": "{{count}} día importado",
+      "healthDays_other": "{{count}} días importados",
+      "connected": "Conectado",
+      "notConnected": "Sin conectar",
+      "alerts": "Alertas"
+    },
+    "headsUp": {
+      "title": "El iPhone volverá a preguntar en unos días.",
+      "body": "Elige «Permitir siempre» para mantener los check-ins.",
+      "optionDowngrade": "Cambiar a solo al usar la app",
+      "optionKeep": "Permitir siempre"
     }
+  },
+  "steps": {
+    "you": "Tú",
+    "move": "Muévete",
+    "gym": "Tu gimnasio",
+    "auto": "Check-in automático",
+    "connect": "Conecta",
+    "alerts": "Alertas",
+    "done": "Listo"
+  },
+  "card": {
+    "built": "Tarjeta al {{percent}} %",
+    "flipHint": "Toca para girarla",
+    "level": "NIVEL {{level}}",
+    "streak_one": "RACHA DE {{count}} DÍA",
+    "streak_other": "RACHA DE {{count}} DÍAS",
+    "namePlaceholder": "Tu nombre",
+    "handlePlaceholder": "usuario",
+    "a11y": "Tu tarjeta POWR. {{name}}, {{balance}} POWR. Toca dos veces para girarla.",
+    "auto": {
+      "on": "CHECK-IN AUTOMÁTICO ACTIVADO",
+      "later": "TE LO PEDIMOS EN EL GIMNASIO",
+      "off": "SOLO CON POWR ABIERTO",
+      "locationOff": "UBICACIÓN DESACTIVADA",
+      "onPlain": "Check-in automático activado",
+      "laterPlain": "Te lo pedimos en el gimnasio",
+      "offPlain": "Solo con POWR abierto",
+      "locationOffPlain": "Ubicación desactivada"
+    },
+    "back": {
+      "gym": "TU GIMNASIO",
+      "auto": "CHECK-IN AUTOMÁTICO",
+      "health": "SALUD",
+      "alerts": "ALERTAS",
+      "moves": "ACTIVIDADES",
+      "wearable": "WEARABLE",
+      "notSet": "Sin definir",
+      "none": "Ninguno",
+      "on": "Activado",
+      "off": "Desactivado",
+      "foot": "LO QUE HAS ACTIVADO"
+    }
+  },
+  "auto": {
+    "eyebrowAny": "CUALQUIER GIMNASIO DEL MAPA",
+    "headline": "Entras.\n<gold>Y cuenta.</gold>",
+    "push": {
+      "atGym": "{{gym}}. Sesión iniciada."
+    },
+    "choice": {
+      "alwaysIos": "Siempre",
+      "alwaysAndroid": "Todo el tiempo",
+      "whileUsingIos": "Al usar la app",
+      "whileUsingAndroid": "Solo al usar la app",
+      "alwaysMeans": "Cuenta desde el bolsillo",
+      "whileUsingMeans": "Solo con POWR abierto"
+    },
+    "cta": {
+      "turnOn": "ACTIVAR EL CHECK-IN AUTOMÁTICO",
+      "later": "Mejor pregúntamelo en el gimnasio"
+    },
+    "bonus": "+30 POWR",
+    "hint": "«Cambiar a Permitir siempre» mantiene los check-ins automáticos",
+    "fix": {
+      "eyebrow": "SOLO FALTA UN AJUSTE",
+      "headline": "Cámbialo a <gold>Siempre.</gold>",
+      "body": "El iPhone solo muestra ese aviso una vez. Desde aquí son tres toques.",
+      "step1": "Abre Ajustes",
+      "step2": "Ubicación",
+      "step2Now": "Al usar la app",
+      "step3": "Elige Siempre",
+      "remind": "Recuérdamelo en el gimnasio"
+    }
+  },
+  "alerts": {
+    "body": "Una sesión registrada, una racha en peligro. Puedes desactivar cada alerta cuando quieras.",
+    "hint": "«Permitir», para enterarte en cuanto ganes",
+    "pushAtGym": "48 min en {{gym}}: +50 POWR ganados."
   }
 }

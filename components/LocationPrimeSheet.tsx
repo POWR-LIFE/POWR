@@ -21,6 +21,7 @@ import {
     recordLocationPromptShown,
     shouldShowAtVenuePrompt,
     shouldShowLocationPrompt,
+    recordAlwaysGranted,
 } from '@/lib/locationPrompt';
 import { logGeofenceRegionEvent } from '@/lib/gymVisits';
 import { probeVenuePresence, type VenuePresence } from '@/lib/venuePresence';
@@ -95,6 +96,9 @@ export default function LocationPrimeSheet() {
         void import('@/context/GeofenceContext')
             .then(m => m.armAfterPermissionGrant())
             .catch(() => { /* the refresh path still covers it */ });
+        // Starts the week in which Home warns that iOS will ask again by
+        // itself, and ends any "ask me at the gym" deferral.
+        recordAlwaysGranted().catch(() => {});
         Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
         setMode('hidden');
     }, [user?.id]);

@@ -175,5 +175,17 @@
   "openBoard": {
     "takeFailed": "Couldn’t take that challenge",
     "fallbackCreator": "A POWR member"
+  },
+  "alwaysHeadsUp": {
+    "title": "iPhone will ask about location this week.",
+    "body": "Pick Always Allow and check-ins keep counting from your pocket.",
+    "bodyGym": "Pick Always Allow and {{gym}} keeps counting from your pocket.",
+    "dismiss": "Dismiss"
+  },
+  "alwaysLost": {
+    "title": "Auto check-in is off",
+    "body": "Gym visits with POWR closed earn nothing. Three taps puts it back.",
+    "bodyGym": "Visits to {{gym}} with POWR closed earn nothing. Three taps puts it back.",
+    "cta": "TURN IT BACK ON"
   }
 }

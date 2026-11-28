@@ -39,6 +39,17 @@
     "picker": {
       "title": "Choisis ta source principale",
       "body": "Tu en as connecté plusieurs. Choisis celle que POWR utilise comme référence pour tes points."
+    },
+    "eyebrowConnected": "{{source}} CONNECTÉE",
+    "headlineWeek": "Ta semaine,\n<gold>déjà comptée.</gold>",
+    "stats": {
+      "sessions": "SÉANCES",
+      "streak": "JOURS DE SÉRIE"
+    },
+    "wearable": {
+      "ask": "Tu portes aussi l’une de celles-ci ?",
+      "more": "PLUS",
+      "connected": "{{name}} connectée"
     }
   },
   "wearables": {
@@ -69,7 +80,8 @@
     "stepsCounting": "{{steps}} pas déjà comptés",
     "connected": "Connecté — tes données arrivent",
     "sourcesIos": "Apple Watch + toutes les apps qui alimentent Santé",
-    "sourcesAndroid": "Google Fit, Galaxy et Pixel Watch, et plus encore"
+    "sourcesAndroid": "Google Fit, Galaxy et Pixel Watch, et plus encore",
+    "example": "JOURNÉE EXEMPLE"
   },
   "viaPhone": {
     "close": "Fermer",

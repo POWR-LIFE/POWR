@@ -43,6 +43,16 @@ export interface LocationPromptState {
     lastSeenDay: string | null;
     /** Last time the AT-VENUE variant of the re-ask was shown (ms epoch). */
     atVenueLastPromptAt: number | null;
+    /**
+     * The member chose "ask me at the gym" on the onboarding Auto check-in
+     * step (ms epoch). iOS shows the Always prompt ONCE; this is them asking
+     * us to spend it where it means something. Cleared when Always is granted.
+     */
+    deferredToGymAt: number | null;
+    /** When "Always" was granted on this phone (ms epoch) — starts the heads-up week. */
+    alwaysGrantedAt: number | null;
+    /** The member closed the "iPhone will ask again" heads-up on Home. */
+    headsUpDismissedAt: number | null;
 }
 
 export const DEFAULT_LOCATION_PROMPT_STATE: LocationPromptState = {
@@ -54,6 +64,9 @@ export const DEFAULT_LOCATION_PROMPT_STATE: LocationPromptState = {
     firstSeenDay: null,
     lastSeenDay: null,
     atVenueLastPromptAt: null,
+    deferredToGymAt: null,
+    alwaysGrantedAt: null,
+    headsUpDismissedAt: null,
 };
 
 /** Stop auto-showing the sheet after this many dismissals. */
@@ -66,6 +79,15 @@ export const LOCATION_REPROMPT_INTERVAL_MS = 7 * 24 * 60 * 60 * 1000;
  * same-day first gym session can still convert them tomorrow.
  */
 export const LOCATION_ONBOARDING_DECLINE_COOLOFF_MS = 12 * 60 * 60 * 1000;
+/**
+ * How long the calendar-paced sheet stands down for a member who chose "ask me
+ * at the gym". They asked for the prompt to be spent at their gym, and iOS only
+ * shows it once — so the generic sheet (which fires at home as readily as
+ * anywhere) waits a week for the at-venue re-ask to get there first. After
+ * that everyone is still asked: a member who never opens POWR inside a gym
+ * must not be left on "While Using" for good.
+ */
+export const DEFERRED_TO_GYM_HOLD_MS = 7 * 24 * 60 * 60 * 1000;
 
 /**
  * Pure decision: may the re-ask sheet show now? Callers gate separately on the
@@ -86,6 +108,12 @@ export function shouldShowLocationPrompt(
     if (
         state.onboardingDeclinedAt !== null &&
         now - state.onboardingDeclinedAt < LOCATION_ONBOARDING_DECLINE_COOLOFF_MS
+    ) {
+        return false;
+    }
+    if (
+        state.deferredToGymAt != null &&
+        now - state.deferredToGymAt < DEFERRED_TO_GYM_HOLD_MS
     ) {
         return false;
     }
@@ -190,6 +218,71 @@ async function saveState(patch: Partial<LocationPromptState>): Promise<void> {
 /** The user skipped/declined the primed onboarding background-location page. */
 export async function recordLocationOnboardingDeclined(): Promise<void> {
     await saveState({ onboardingDeclinedAt: Date.now() });
+}
+
+/**
+ * The member chose "ask me at the gym" on the onboarding Auto check-in step.
+ * Stamps the ordinary decline too, so every re-ask's cool-off treats it as the
+ * "not now" it is — the at-venue re-ask can pick them up an hour later.
+ */
+export async function recordAlwaysDeferredToGym(): Promise<void> {
+    const now = Date.now();
+    await saveState({ deferredToGymAt: now, onboardingDeclinedAt: now });
+}
+
+/**
+ * "Always" was granted on this phone. Starts the week in which Home warns that
+ * iOS will ask again by itself, and ends any "ask me at the gym" deferral.
+ * Keeps the first grant's time: a re-grant after a loss is not a new week.
+ */
+export async function recordAlwaysGranted(): Promise<void> {
+    const current = await getLocationPromptState();
+    await saveState({
+        alwaysGrantedAt: current.alwaysGrantedAt ?? Date.now(),
+        deferredToGymAt: null,
+    });
+}
+
+/** The member closed the Home heads-up about iOS's own follow-up prompt. */
+export async function recordHeadsUpDismissed(): Promise<void> {
+    await saveState({ headsUpDismissedAt: Date.now() });
+}
+
+/**
+ * How long after granting "Always" Home keeps the heads-up up. iOS's reminder
+ * ("POWR has used your location N times in the background…") lands one to
+ * seven days after the grant — that is where a third of the members who
+ * granted Always dropped back — so the week covers it and then gets out of
+ * the way.
+ */
+export const ALWAYS_HEADS_UP_WINDOW_MS = 7 * 24 * 60 * 60 * 1000;
+
+export type AlwaysHeadsUp = 'heads-up' | 'lost' | null;
+
+/**
+ * Pure decision for the Home card.
+ *
+ *  - `heads-up`  Always is on and was granted within the last week: tell them
+ *                the prompt is coming and which button keeps check-ins.
+ *  - `lost`      Always was granted on this phone and is not any more: offer
+ *                the fix where they will see it, without waiting for the
+ *                paced sheet or tomorrow's push.
+ *
+ * iOS only — Android has no such follow-up prompt, and its own recovery
+ * surfaces already cover a downgrade.
+ */
+export function alwaysHeadsUpFor(input: {
+    isIOS: boolean;
+    /** Foreground granted, background not (isWhileUsingOnly). null = unknown. */
+    whileUsingOnly: boolean | null;
+    state: Pick<LocationPromptState, 'alwaysGrantedAt' | 'headsUpDismissedAt'>;
+    now: number;
+}): AlwaysHeadsUp {
+    const { isIOS, whileUsingOnly, state, now } = input;
+    if (!isIOS || state.alwaysGrantedAt == null || whileUsingOnly === null) return null;
+    if (whileUsingOnly) return 'lost';
+    if (state.headsUpDismissedAt != null && state.headsUpDismissedAt >= state.alwaysGrantedAt) return null;
+    return now - state.alwaysGrantedAt < ALWAYS_HEADS_UP_WINDOW_MS ? 'heads-up' : null;
 }
 
 /** The re-ask sheet became visible — starts the re-prompt interval. */

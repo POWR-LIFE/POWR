@@ -66,9 +66,12 @@ export default function OnboardingScreen() {
                         <Text style={styles.primaryLabel}>{t('auth:welcome.getStarted')}</Text>
                     </Pressable>
 
+                    {/* Returning members: the same three ways in, framed as logging
+                        in. (Both buttons used to open the sign-up screen, and
+                        "Log in" had to be found a second time at its foot.) */}
                     <Pressable
                         style={styles.ghostButton}
-                        onPress={() => router.push('/onboarding-account')}
+                        onPress={() => router.push({ pathname: '/onboarding-account', params: { mode: 'login' } })}
                     >
                         <Text style={styles.ghostLabel}>{t('auth:welcome.logIn')}</Text>
                     </Pressable>

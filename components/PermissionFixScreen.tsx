@@ -5,6 +5,7 @@ import { useNotifications } from '@/context/NotificationsContext';
 import { useGymRelevance } from '@/hooks/useGymRelevance';
 import { requestBatteryOptimizationExemption } from '@/lib/batteryOptimization';
 import { openAppLocationSettings } from '@/lib/openAppSettings';
+import { recordAlwaysGranted } from '@/lib/locationPrompt';
 import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
 import * as Location from 'expo-location';
@@ -267,6 +268,9 @@ export default function PermissionFixScreen({
         void import('@/context/GeofenceContext')
             .then(m => m.armAfterPermissionGrant())
             .catch(() => { /* the refresh path still covers it */ });
+        // "Always" just landed here: starts the week in which Home warns that
+        // iOS will ask again by itself.
+        if (kindRef.current === 'location-background') recordAlwaysGranted().catch(() => {});
         Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
         onClose();
     }, [onClose]);

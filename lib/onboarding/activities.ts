@@ -1,25 +1,91 @@
 /**
- * Pure helpers for the onboarding activities step. Free of React/Supabase so
- * the pre-selection rule can be unit-tested directly.
+ * Pure helpers for the onboarding activities step ("Move"). Free of
+ * React/Supabase so the selection rules can be unit-tested directly.
  *
- * Since 2026-08-28 the step runs AFTER the wearables step, so a user who just
- * connected a watch already has their Terra 7-day backfill landing as
- * activity_sessions rows. Those rows are the best guess at what this person
- * actually does — better than any default — so they pre-tick the picker.
+ * The step is the third of seven (2026-11): the easiest and most personal
+ * screen comes first, and every later ask can speak to what was picked. Nothing
+ * is ticked for the member. Gym used to start ticked, and all 56 of the 56
+ * members who finished kept it — so the answer told us nothing and the app
+ * treated every one of them as a gym-goer.
+ *
+ * Sessions a watch has already synced still pre-tick the picker
+ * (`preselectFromObserved`): that only happens for someone resuming onboarding
+ * after connecting one, and it is their own data, not a default.
  */
 
 import { ACTIVITIES, type ActivityType } from '@/constants/activities';
 import {
     CATALOG_BY_SLUG,
     genericEntryForBucket,
+    searchCatalog,
     selectionLabel,
     toSelection,
     type ActivitySelection,
+    type CatalogActivity,
 } from '@/constants/activityCatalog';
 import i18n from '@/lib/i18n';
 
-/** Gym starts ticked for everyone (opt-out, not opt-in — Jamie's call). */
-export const DEFAULT_SELECTIONS: ActivitySelection[] = [toSelection(CATALOG_BY_SLUG.gym)];
+/**
+ * What onboarding starts with: nothing. (Until 2026-11 Gym started ticked for
+ * everyone, opt-out rather than opt-in.)
+ */
+export const DEFAULT_SELECTIONS: ActivitySelection[] = [];
+
+/**
+ * The eight tiles shown before a search, Gym first. Chosen to cover the picks
+ * members actually make without a wall of ~45 chips; everything else is one
+ * search away.
+ */
+export const FEATURED_MOVE_SLUGS = ['gym', 'running', 'walking', 'cycling', 'hiit', 'yoga', 'swimming', 'football'] as const;
+
+export const MAX_MOVE_TILES = FEATURED_MOVE_SLUGS.length;
+
+/**
+ * The tiles to draw: search results while searching, otherwise the featured
+ * eight — with any pick that is not among them swapped in over the last
+ * unpicked tile, so a pick made through search never disappears from view.
+ */
+export function moveTiles(query: string, selections: readonly ActivitySelection[]): CatalogActivity[] {
+    if (query.trim()) return searchCatalog(query).slice(0, MAX_MOVE_TILES);
+    const tiles = FEATURED_MOVE_SLUGS.map(slug => CATALOG_BY_SLUG[slug]).filter(Boolean);
+    const shown = new Set(tiles.map(a => a.slug));
+    const extras = selections.map(s => CATALOG_BY_SLUG[s.slug]).filter((a): a is CatalogActivity => !!a && !shown.has(a.slug));
+    const picked = new Set(selections.map(s => s.slug));
+    for (let i = tiles.length - 1; i >= 0 && extras.length > 0; i--) {
+        if (!picked.has(tiles[i].slug)) tiles[i] = extras.pop()!;
+    }
+    return tiles;
+}
+
+export type MoveToggle =
+    | { kind: 'added'; next: ActivitySelection[]; index: number }
+    | { kind: 'swapped'; next: ActivitySelection[]; index: number }
+    | { kind: 'removed'; next: ActivitySelection[] }
+    | { kind: 'full'; next: ActivitySelection[] };
+
+/**
+ * Tapping a tile. One pick per scoring bucket — each pick powers one ring, so
+ * a second activity in the same bucket takes the first one's place (Padel
+ * replaces Football) rather than collapsing two picks into one ring. `index`
+ * is the ring the pick lands in.
+ */
+export function toggleMove(
+    selections: readonly ActivitySelection[],
+    activity: CatalogActivity,
+    max: number,
+): MoveToggle {
+    const current = [...selections];
+    if (current.some(s => s.slug === activity.slug)) {
+        return { kind: 'removed', next: current.filter(s => s.slug !== activity.slug) };
+    }
+    const sameBucket = current.findIndex(s => s.bucket === activity.bucket);
+    if (sameBucket >= 0) {
+        current[sameBucket] = toSelection(activity);
+        return { kind: 'swapped', next: current, index: sameBucket };
+    }
+    if (current.length >= max) return { kind: 'full', next: current };
+    return { kind: 'added', next: [...current, toSelection(activity)], index: current.length };
+}
 
 /** Distinct session types → count, from raw session rows. Sleep/unknown dropped. */
 export function countObservedTypes(rows: ReadonlyArray<{ type?: string | null }> | null | undefined): Record<string, number> {

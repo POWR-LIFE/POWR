@@ -1,6 +1,5 @@
 import ViaPhoneSheet from '@/components/ViaPhoneSheet';
 import GeometricBackground from '@/components/GeometricBackground';
-import { ONBOARDING_DOT_COUNT, dotIndexFor } from '@/lib/onboarding/flow';
 import { androidHealthConnectStatus, useHealthData } from '@/hooks/useHealthData';
 import { useHealthProviders } from '@/hooks/useHealthProviders';
 import { getNativeProviderId, isPausedProvider, type HealthProviderId } from '@/lib/health/providers';
@@ -100,30 +99,17 @@ function BrandIcon({ id, size = 24 }: { id: string; size?: number }) {
     return <MaterialCommunityIcons name="watch-variant" size={20} color="#fff" />;
 }
 
-function StepDots({ current }: { current: number }) {
-    return (
-        <View style={dotStyles.row}>
-            {Array.from({ length: ONBOARDING_DOT_COUNT }, (_, i) => i).map(i => (
-                <View
-                    key={i}
-                    style={[dotStyles.dot, i === current ? dotStyles.dotActive : dotStyles.dotInactive]}
-                />
-            ))}
-        </View>
-    );
-}
-
-const dotStyles = StyleSheet.create({
-    row: { flexDirection: 'row', gap: 6, justifyContent: 'center', marginBottom: 20, },
-    dot: { height: 5, borderRadius: 3 },
-    dotActive: { width: 20, backgroundColor: GOLD },
-    dotInactive: { width: 5, backgroundColor: 'rgba(255,255,255,0.15)' },
-});
-
+/**
+ * The wearables list. Until 2026-11 this was step 5 of onboarding — and it was
+ * where most of the people who quit, quit (6 of 13), while 9% of those who
+ * finished connected one. It is now an optional side trip from the Connect
+ * step: one row there ("Also wear one of these?") opens it, and it returns
+ * there. The provider callbacks (Terra, Garmin, Samsung) still land here.
+ */
 export default function OnboardingWearablesScreen() {
-    // Onboarding drives the 7-day history sync itself (with per-day progress on
-    // the next step), so the silent late backfill stands down from here until
-    // the notifications step releases it.
+    // Onboarding drives the 7-day history sync itself (on the Connect step),
+    // so the silent late backfill stands down from here until the
+    // notifications step releases it.
     useFocusEffect(useCallback(() => { setOnboardingOwnsBackfill(true); }, []));
 
     const router = useRouter();
@@ -224,6 +210,14 @@ export default function OnboardingWearablesScreen() {
         catch (e) { console.warn(`[Onboarding] ${source.id} connect failed:`, e); }
     }
 
+    // Back to the Connect step this was opened from. Popping TO it, not one
+    // screen back: after a provider's sign-in the callback route replaces
+    // itself with a second copy of this screen, and a plain back() would land
+    // on the first copy.
+    const backToConnect = () => {
+        router.dismissTo('/onboarding-health');
+    };
+
     const anyWearableConnected = providers.rows.some(r => !!r.connection && !r.meta.native)
         || (Platform.OS === 'android' && health.isAuthorized);
 
@@ -241,11 +235,7 @@ export default function OnboardingWearablesScreen() {
             <Pressable
                 style={[styles.backButton, { top: insets.top + 14 }]}
                 onPress={() => {
-                    if (router.canGoBack()) {
-                        router.back();
-                    } else {
-                        router.replace('/onboarding-permission-background');
-                    }
+                    backToConnect();
                 }}
                 hitSlop={24}
             >
@@ -318,11 +308,9 @@ export default function OnboardingWearablesScreen() {
 
             {/* Bottom */}
             <Animated.View style={[styles.bottom, { paddingBottom: insets.bottom + 32, opacity: buttonFade }]}>
-                <StepDots current={dotIndexFor('/onboarding-wearables')} />
-
                 <Pressable
                     style={styles.primaryButton}
-                    onPress={() => router.push('/onboarding-activities')}
+                    onPress={backToConnect}
                 >
                     <Text style={styles.primaryLabel}>{t('health:actions.continue')}</Text>
                 </Pressable>
@@ -330,7 +318,7 @@ export default function OnboardingWearablesScreen() {
                 {!anyWearableConnected && (
                     <Pressable
                         style={styles.skipButton}
-                        onPress={() => router.push('/onboarding-activities')}
+                        onPress={backToConnect}
                     >
                         <Text style={styles.skipLabel}>{t('health:wearables.noWearable')}</Text>
                     </Pressable>

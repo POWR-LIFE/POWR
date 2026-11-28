@@ -229,6 +229,7 @@
     "locationGranted": "Localisation autorisée",
     "wearableConnected": "Montre connectée associée",
     "healthConnected": "Données santé connectées",
+    "autoCheckIn": "Check-in automatique activé",
     "vaultUnlocked": "Vault débloqué",
     "friendJoined": "Invitation réussie : inscription sur POWR",
     "friendFirstWorkout": "Invitation réussie : première séance faite",
