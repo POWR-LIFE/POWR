@@ -189,7 +189,9 @@ export function ensureFreshSession(reason: string, opts?: { force?: boolean }): 
           supabase.auth.setSession(persisted), 'auth.setSession',
         );
         if (error) throw error;
-        void flushBreadcrumbs();
+        // No session, no flush: supabase-js would send it as anon, and EXECUTE
+        // is authenticated-only (see logGeofenceRegionEvent).
+        if (data.session) void flushBreadcrumbs();
         return remember(data.session ?? null);
       }
 
@@ -215,7 +217,9 @@ export function ensureFreshSession(reason: string, opts?: { force?: boolean }): 
           supabase.auth.refreshSession(), 'auth.refreshSession',
         );
         if (error) throw error;
-        void flushBreadcrumbs();
+        // No session, no flush: supabase-js would send it as anon, and EXECUTE
+        // is authenticated-only (see logGeofenceRegionEvent).
+        if (data.session) void flushBreadcrumbs();
         return remember(data.session ?? null);
       }
 

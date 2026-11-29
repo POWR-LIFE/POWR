@@ -1,6 +1,6 @@
 import type { DropReward, TargetBasis } from '@/lib/drop';
 import i18n from '@/lib/i18n';
-import { supabase } from '@/lib/supabase';
+import { getSessionUser, supabase } from '@/lib/supabase';
 
 /**
  * POWR Drop, served by the database (supabase/migrations/20261026180000_powr_drop.sql).
@@ -59,6 +59,9 @@ export interface MyDrop {
  * reached, or the Drop isn't in the database yet) — the card just doesn't show.
  */
 export async function fetchMyDrop(): Promise<MyDrop | null> {
+    // Signed out, supabase-js sends this as anon and EXECUTE is authenticated
+    // only — a sign-out's refetch can only be refused (2026-11-29).
+    if (!(await getSessionUser())) return null;
     const { data, error } = await supabase.rpc('get_my_drop');
     if (error) {
         console.warn('[drop] get_my_drop failed:', error.message);

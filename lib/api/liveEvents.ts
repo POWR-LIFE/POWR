@@ -1,4 +1,4 @@
-import { supabase } from '@/lib/supabase';
+import { getSessionUser, supabase } from '@/lib/supabase';
 
 /**
  * Live events (points weeks) — see context/LIVE_EVENTS_PLAN.md.
@@ -255,6 +255,9 @@ export async function fetchEventLeaderboard(
 
 /** The first of the viewer's events (the server's single pick). */
 export async function fetchActiveLiveEvent(): Promise<LiveEvent | null> {
+    // Signed out, supabase-js sends this as anon and EXECUTE is authenticated
+    // only — a sign-out's refetch can only be refused (2026-11-29).
+    if (!(await getSessionUser())) return null;
     const { data, error } = await supabase.rpc('get_active_live_event');
     if (error) return null;
     return (data as LiveEvent | null) ?? null;
@@ -271,6 +274,7 @@ export async function fetchActiveLiveEvent(): Promise<LiveEvent | null> {
 export async function fetchActiveLiveEvents(
     near?: { lat: number; lng: number } | null,
 ): Promise<LiveEvent[]> {
+    if (!(await getSessionUser())) return [];
     const args = { p_lat: near?.lat ?? null, p_lng: near?.lng ?? null };
     const first = await supabase.rpc('get_active_live_events', { ...args, p_with_announced: true });
     const { data, error } = first.error

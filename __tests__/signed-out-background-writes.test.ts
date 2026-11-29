@@ -145,3 +145,39 @@ describe('walking sync without a session', () => {
     expect(mockGetSessionUser.mock.calls.length).toBeGreaterThan(readsWhileSignedOut);
   });
 });
+
+// 2026-11-29: a member signed out on Home, the mounted queries refetched with
+// no session, and four authenticated-only reads went out as anon — "permission
+// denied for function" for each (creator_invite_eligibility, get_my_drop,
+// get_active_live_event, get_active_live_events).
+describe('Home reads without a session', () => {
+  /* eslint-disable @typescript-eslint/no-require-imports */
+  const { fetchMyDrop } = require('@/lib/api/drop') as typeof import('@/lib/api/drop');
+  const { fetchActiveLiveEvent, fetchActiveLiveEvents } = require('@/lib/api/liveEvents') as typeof import('@/lib/api/liveEvents');
+  const { fetchCreatorInviteEligibility } = require('@/lib/api/creatorInvite') as typeof import('@/lib/api/creatorInvite');
+  /* eslint-enable @typescript-eslint/no-require-imports */
+
+  it('sends nothing when signed out', async () => {
+    mockGetSessionUser.mockResolvedValue(null);
+
+    expect(await fetchMyDrop()).toBeNull();
+    expect(await fetchActiveLiveEvent()).toBeNull();
+    expect(await fetchActiveLiveEvents({ lat: 51.5, lng: -0.1 })).toEqual([]);
+    expect(await fetchCreatorInviteEligibility()).toBeNull();
+
+    expect(mockRpc).not.toHaveBeenCalled();
+  });
+
+  it('still reads when signed in', async () => {
+    mockGetSessionUser.mockResolvedValue({ id: 'user-123' });
+
+    await fetchMyDrop();
+    await fetchActiveLiveEvent();
+    await fetchActiveLiveEvents(null);
+    await fetchCreatorInviteEligibility();
+
+    expect(mockRpc.mock.calls.map(c => c[0])).toEqual([
+      'get_my_drop', 'get_active_live_event', 'get_active_live_events', 'creator_invite_eligibility',
+    ]);
+  });
+});

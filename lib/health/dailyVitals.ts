@@ -15,11 +15,14 @@
  * (`extras.hrv_rmssd`, the key Terra uses too). They are different statistics
  * and are never mixed in one series; lib/api/bodyTrends picks one per user.
  *
- * Insert-only, by necessity: health_snapshots has no UPDATE policy for users.
- * planDailyVitalWrites() keeps that bounded — a day is written again only when
- * its numbers changed, today at most every TODAY_REWRITE_MS, and a past day's
- * row is stamped at the END of that day so it sorts after any written while the
- * day was still running (the Body tab keeps the latest row per day).
+ * One row per day: the table allows a single 'daily' row per user, source and
+ * UTC day (health_snapshots_daily_vitals_day_uidx) and users have no UPDATE
+ * policy, so a changed day goes through the save_daily_vitals RPC, which
+ * inserts the row or updates the caller's own. Plain inserts were refused with
+ * 23505 on every rewrite until 2026-11-29, freezing each day at its first read.
+ * planDailyVitalWrites() bounds the writes — a day is written again only when
+ * its numbers changed, today at most every TODAY_REWRITE_MS, and a past day is
+ * stamped at the END of that day.
  */
 
 import { Platform } from 'react-native';
@@ -188,6 +191,38 @@ async function readDaysAndroid(now: Date): Promise<DayVitals[]> {
     return days;
 }
 
+/**
+ * Writes one day row. A server without save_daily_vitals (the migration not yet
+ * applied) gets the plain insert it always got.
+ */
+async function saveDay(
+    source: 'healthkit' | 'health_connect', hrvKey: HrvKey, w: DailyVitalsWrite,
+): Promise<void> {
+    // 'day' is terra-webhook's marker for the same row.
+    const extras = { scope: 'day', ...(w.hrv != null ? { [hrvKey]: w.hrv } : {}) };
+    const { error } = await supabase.rpc('save_daily_vitals', {
+        p_source: source,
+        p_recorded_at: w.recordedAt,
+        p_hr_resting: w.restingHr,
+        p_extras: extras,
+        // Minutes east of UTC at that instant, so the server can tell which
+        // local day a row belongs to.
+        p_tz_offset_min: -new Date(w.recordedAt).getTimezoneOffset(),
+    });
+    if (!error) return;
+    if (error.code !== 'PGRST202') {
+        console.warn('[dailyVitals] save failed:', error.message);
+        return;
+    }
+    await saveHealthSnapshot({
+        activityType: 'daily',
+        source,
+        hrResting: w.restingHr ?? undefined,
+        extras,
+        recordedAt: w.recordedAt,
+    });
+}
+
 let lastRunAt = 0;
 
 /**
@@ -223,16 +258,7 @@ export async function syncDailyVitals(opts: { force?: boolean; now?: Date } = {}
         if (error) return 0;
 
         const writes = planDailyVitalWrites(days, (data ?? []) as DailyVitalsRow[], hrvKey, now);
-        for (const w of writes) {
-            await saveHealthSnapshot({
-                activityType: 'daily',
-                source,
-                hrResting: w.restingHr ?? undefined,
-                // 'day' is terra-webhook's marker for the same row.
-                extras: { scope: 'day', ...(w.hrv != null ? { [hrvKey]: w.hrv } : {}) },
-                recordedAt: w.recordedAt,
-            });
-        }
+        for (const w of writes) await saveDay(source, hrvKey, w);
         if (writes.length > 0) console.log(`[dailyVitals] wrote ${writes.length} day row(s)`);
         return writes.length;
     } catch (e) {
