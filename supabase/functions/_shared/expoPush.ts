@@ -120,6 +120,42 @@ async function pollReceiptsAndPrune(admin, ticketToToken: Record<string, string>
   await pruneTokens(admin, [...dead]);
 }
 
+/** Waits before the 2nd and 3rd attempt at a batch Expo's edge refused. Short:
+ *  claim-points awaits this send before handing points back to the app. */
+const SEND_RETRY_DELAYS_MS = [400, 1200];
+
+// POST one batch and return Expo's parsed reply. Retries only when Expo ANSWERS
+// with 429 or 5xx — its proxy saying the batch never reached a backend
+// (2026-11-29 07:00 and 08:00 UTC: "no healthy upstream" / "upstream connect
+// error" as plain text, which the old res.json() threw on, and six batches were
+// dropped with no second try). A fetch that throws is NOT retried: the request
+// may have been accepted, and a second send would be a duplicate push.
+async function postBatch(group: ExpoMessageLike[]) {
+  for (let attempt = 0; ; attempt++) {
+    const res = await fetch(EXPO_PUSH_URL, {
+      method: 'POST',
+      headers: {
+        Accept: 'application/json',
+        'Accept-Encoding': 'gzip, deflate',
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify(group),
+    });
+    const text = await res.text();
+    const retryable = res.status === 429 || res.status >= 500;
+    if (retryable && attempt < SEND_RETRY_DELAYS_MS.length) {
+      console.warn(`[expoPush] Expo answered ${res.status}, retrying: ${text.slice(0, 120)}`);
+      await new Promise((r) => setTimeout(r, SEND_RETRY_DELAYS_MS[attempt]));
+      continue;
+    }
+    try {
+      return JSON.parse(text);
+    } catch {
+      throw new Error(`Expo push HTTP ${res.status}: ${text.slice(0, 120)}`);
+    }
+  }
+}
+
 export interface DeliverResult {
   sent: number;    // messages handed to Expo
   queued: number;  // tickets Expo accepted (status:ok)
@@ -149,16 +185,7 @@ export async function deliverExpoMessages(admin, messages: ExpoMessageLike[], lo
 
   for (const group of chunk(messages, BATCH)) {
     try {
-      const res = await fetch(EXPO_PUSH_URL, {
-        method: 'POST',
-        headers: {
-          Accept: 'application/json',
-          'Accept-Encoding': 'gzip, deflate',
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify(group),
-      });
-      const json = await res.json();
+      const json = await postBatch(group);
       const tickets = (json?.data ?? []) as Array<{ id?: string; status?: string; message?: string; details?: { error?: string } }>;
       tickets.forEach((ticket, i) => {
         const token = group[i]?.to;

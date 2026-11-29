@@ -3,11 +3,11 @@
  * health store, one 'daily' row per day (what terra-webhook writes for cloud
  * wearables).
  *
- * health_snapshots has no UPDATE policy for users, so every change is a new
- * row. What's under test is the bound on that: a day is written again only
+ * What's under test is the bound on the writes: a day is written again only
  * when its numbers changed, today at most every two hours, and a past day's
- * row lands at the end of that day so it outranks rows written while the day
- * was still running.
+ * row lands at the end of that day. Each write goes through save_daily_vitals,
+ * which inserts or updates the day's one row — a plain insert of a changed day
+ * is refused by the table's one-row-per-day index.
  */
 
 const mockPlatform = { OS: 'ios' as string };
@@ -21,6 +21,9 @@ jest.mock('@kingstinct/react-native-healthkit', () => ({
 const mockSave = jest.fn(async (_p: Record<string, unknown>) => {});
 jest.mock('@/lib/api/activity', () => ({ saveHealthSnapshot: (p: Record<string, unknown>) => mockSave(p) }));
 
+const mockRpc = jest.fn(
+    async (_fn: string, _args: Record<string, unknown>): Promise<{ error: { code?: string; message: string } | null }> =>
+        ({ error: null }));
 let mockExisting: unknown[] = [];
 const mockQuery: Record<string, jest.Mock> = {
     select: jest.fn(() => mockQuery),
@@ -29,7 +32,10 @@ const mockQuery: Record<string, jest.Mock> = {
     gte: jest.fn(async () => ({ data: mockExisting, error: null })),
 };
 jest.mock('@/lib/supabase', () => ({
-    supabase: { from: jest.fn(() => mockQuery) },
+    supabase: {
+        from: jest.fn(() => mockQuery),
+        rpc: (fn: string, args: Record<string, unknown>) => mockRpc(fn, args),
+    },
     getSessionUser: jest.fn(async () => ({ id: 'user-1' })),
 }));
 
@@ -119,6 +125,7 @@ describe('syncDailyVitals (iOS)', () => {
         jest.clearAllMocks();
         mockPlatform.OS = 'ios';
         mockExisting = [];
+        mockRpc.mockResolvedValue({ error: null });
         mockQueryStats.mockImplementation(async (id: string) =>
             id === 'HKQuantityTypeIdentifierRestingHeartRate'
                 ? { averageQuantity: { quantity: 57.6 } }
@@ -129,6 +136,26 @@ describe('syncDailyVitals (iOS)', () => {
         const written = await syncDailyVitals({ force: true, now: NOW });
 
         expect(written).toBe(7);
+        expect(mockRpc).toHaveBeenCalledTimes(7);
+        expect(mockRpc.mock.calls[0]).toEqual(['save_daily_vitals', {
+            p_source: 'healthkit',
+            p_hr_resting: 58,
+            p_extras: { scope: 'day', hrv_sdnn: 43.2 },
+            p_recorded_at: NOW.toISOString(),
+            p_tz_offset_min: -NOW.getTimezoneOffset(),
+        }]);
+        // The upsert is the write; nothing is inserted beside it.
+        expect(mockSave).not.toHaveBeenCalled();
+        // SDNN read in ms; resting HR in bpm.
+        const units = mockQueryStats.mock.calls.map(c => [c[0], (c[2] as { unit: string }).unit]);
+        expect(units).toContainEqual(['HKQuantityTypeIdentifierHeartRateVariabilitySDNN', 'ms']);
+        expect(units).toContainEqual(['HKQuantityTypeIdentifierRestingHeartRate', 'count/min']);
+    });
+
+    it('falls back to the plain insert on a server without save_daily_vitals', async () => {
+        mockRpc.mockResolvedValue({ error: { code: 'PGRST202', message: 'Could not find the function' } });
+
+        expect(await syncDailyVitals({ force: true, now: NOW })).toBe(7);
         expect(mockSave).toHaveBeenCalledTimes(7);
         expect(mockSave.mock.calls[0][0]).toEqual({
             activityType: 'daily',
@@ -137,10 +164,14 @@ describe('syncDailyVitals (iOS)', () => {
             extras: { scope: 'day', hrv_sdnn: 43.2 },
             recordedAt: NOW.toISOString(),
         });
-        // SDNN read in ms; resting HR in bpm.
-        const units = mockQueryStats.mock.calls.map(c => [c[0], (c[2] as { unit: string }).unit]);
-        expect(units).toContainEqual(['HKQuantityTypeIdentifierHeartRateVariabilitySDNN', 'ms']);
-        expect(units).toContainEqual(['HKQuantityTypeIdentifierRestingHeartRate', 'count/min']);
+    });
+
+    it('does not insert when the server refuses the save for another reason', async () => {
+        jest.spyOn(console, 'warn').mockImplementation(() => {});
+        mockRpc.mockResolvedValue({ error: { code: '22023', message: 'hr_resting out of range' } });
+
+        await syncDailyVitals({ force: true, now: NOW });
+        expect(mockSave).not.toHaveBeenCalled();
     });
 
     it('runs at most hourly unless forced', async () => {

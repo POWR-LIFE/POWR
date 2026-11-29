@@ -1,4 +1,4 @@
-import { supabase } from '@/lib/supabase';
+import { getSessionUser, supabase } from '@/lib/supabase';
 
 /**
  * Earned creator invite (Jamie, 2026-08-26): a member who has brought
@@ -22,6 +22,9 @@ export interface CreatorInviteEligibility {
 }
 
 export async function fetchCreatorInviteEligibility(): Promise<CreatorInviteEligibility | null> {
+    // Signed out, supabase-js sends this as anon and EXECUTE is authenticated
+    // only — a sign-out's refetch can only be refused (2026-11-29).
+    if (!(await getSessionUser())) return null;
     const { data, error } = await supabase.rpc('creator_invite_eligibility');
     if (error) throw error;
     return (data as CreatorInviteEligibility | null) ?? null;
