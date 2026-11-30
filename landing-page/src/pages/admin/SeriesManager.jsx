@@ -1770,7 +1770,7 @@ function BoardTab({ round, onBounty }) {
     const pages = board ? Math.max(1, Math.ceil(board.matches / PAGE)) : 1;
     return (
         <>
-            <Section title="The board" blurb="Exactly what the app ranks, with pacers marked. “Member place” is a member’s place among members only: that’s what decides the prizes. Adjust corrects a member’s Series points or moves them to a place, with a reason on the record.">
+            <Section title="The board" blurb="Exactly what the app ranks, with pacers marked. “Member place” is a member’s place among members only: that’s what decides the prizes. Adjust corrects a member’s or a pacer’s points or moves them to a place, with a reason on the record. Pacers always stay under the real 3rd.">
                 <div className="flex items-center gap-3 mb-4 flex-wrap">
                     <form className="relative flex-1 min-w-[260px] max-w-md" onSubmit={e => { e.preventDefault(); setPage(0); setSearch(q.trim()); }}>
                         <Search size={15} className="absolute left-4 top-1/2 -translate-y-1/2 text-[#AAAAAA]" />
@@ -1817,9 +1817,10 @@ function BoardTab({ round, onBounty }) {
                                         <td className="px-2 py-3 text-right tabular-nums">{r.pacer ? '' : r.days}</td>
                                         <td className="px-2 py-3 text-right tabular-nums font-semibold">{fmtN(r.points)}</td>
                                         <td className="px-6 py-2 text-right whitespace-nowrap">
+                                            {r.pacer && started && <button className="text-[10px] font-bold uppercase tracking-[0.15em] text-[#6D28D9] hover:underline" onClick={() => setAdjusting(r)}>Adjust</button>}
                                             {!r.pacer && <>
                                                 {started && <button className="text-[10px] font-bold uppercase tracking-[0.15em] text-[#6D28D9] hover:underline mr-3" onClick={() => setAdjusting(r)}>Adjust</button>}
-                                                {running && !hunted.has(r.user_id) &&<button className="text-[10px] font-bold uppercase tracking-[0.15em] text-[#C2410C] hover:underline mr-3" onClick={() => onBounty?.({ user_id: r.user_id, name: r.name, member_id: r.member_id, points: r.points, place: r.real_rank })}>Bounty</button>}
+                                                {running && !hunted.has(r.user_id) && <button className="text-[10px] font-bold uppercase tracking-[0.15em] text-[#C2410C] hover:underline mr-3" onClick={() => onBounty?.({ user_id: r.user_id, name: r.name, member_id: r.member_id, points: r.points, place: r.real_rank })}>Bounty</button>}
                                                 <button className="text-[10px] font-bold uppercase tracking-[0.15em] text-[#8a7600] hover:underline mr-3" onClick={() => { setCity(r.city ?? ''); setAct({ kind: 'city', row: r }); }}>City</button>
                                                 <button className="text-[10px] font-bold uppercase tracking-[0.15em] text-[#E11D48] hover:underline" onClick={() => { setAllRounds(false); setAct({ kind: 'exclude', row: r }); }}>Exclude</button>
                                             </>}
@@ -1859,10 +1860,12 @@ function BoardTab({ round, onBounty }) {
             </Section>
 
             <AdjustmentsSection round={round} version={adjVersion}
-                onOpen={(a) => setAdjusting({ user_id: a.user_id, name: a.name, member_id: a.member_id })}
+                onOpen={(a) => setAdjusting({ user_id: a.user_id, name: a.name, member_id: a.member_id, pacer: !!a.pacer })}
                 onChanged={() => { setAdjVersion(v => v + 1); load(); }} />
 
-            {adjusting && <AdjustPanel round={round} row={adjusting} onClose={() => setAdjusting(null)}
+            {adjusting && !adjusting.pacer && <AdjustPanel round={round} row={adjusting} onClose={() => setAdjusting(null)}
+                onChanged={() => { setAdjVersion(v => v + 1); load(); }} />}
+            {adjusting?.pacer && <PacerAdjustPanel round={round} row={adjusting} onClose={() => setAdjusting(null)}
                 onChanged={() => { setAdjVersion(v => v + 1); load(); }} />}
 
             <Confirm open={act?.kind === 'exclude'} danger title={`Exclude ${act?.row.name}?`}
@@ -2262,6 +2265,289 @@ function AdjustPanel({ round, row, onClose, onChanged }) {
     );
 }
 
+/**
+ * A pacer's points or place, by hand (20261130120000). Board only: pacers are
+ * never in the Draw, a title or a result. An adjustment goes on top of their
+ * plan and their own cap, and a pacer always stays under the real 3rd.
+ */
+function PacerAdjustPanel({ round, row, onClose, onChanged }) {
+    const toast = useToast();
+    const { user } = useAuth();
+    const [data, setData] = useState(null);
+    const [loadErr, setLoadErr] = useState(null);
+    const [mode, setMode] = useState('place'); // 'place' | 'points'
+    const [form, setForm] = useState({ pts: '', day: '', reason: '' });
+    const [target, setTarget] = useState('');
+    const [priced, setPriced] = useState(null);
+    const [busy, setBusy] = useState(false);
+    const set = (patch) => setForm(f => ({ ...f, ...patch }));
+
+    const today = londonDay(new Date().toISOString());
+    const first = londonDay(round.starts_at);
+    const final = lastDay(round.ends_at);
+    const days = useMemo(() => {
+        const out = [];
+        for (let d = first; d <= (today < final ? today : final); d = addDays(d, 1)) out.unshift(d);
+        return out;
+    }, [first, final, today]);
+    useEffect(() => { setForm(f => (f.day ? f : { ...f, day: days[0] ?? '' })); }, [days]);
+
+    const load = useCallback(async () => {
+        const { data: d, error } = await supabase.rpc('admin_series_pacer', { p_slug: round.slug, p_pacer: row.user_id });
+        if (error) { setLoadErr(error); setData(x => x ?? {}); return; }
+        setLoadErr(null);
+        setData(d);
+    }, [round.slug, row.user_id]);
+    useEffect(() => { load(); }, [load]);
+    useEffect(() => {
+        const onKey = (e) => { if (e.key === 'Escape') onClose(); };
+        window.addEventListener('keydown', onKey);
+        return () => window.removeEventListener('keydown', onKey);
+    }, [onClose]);
+
+    const st = data?.standing;
+    const sums = data?.sums;
+    const frozen = data?.results === 'confirmed';
+    const room = sums ? Math.max(0, sums.ceiling - sums.raw) : 0;
+    const n = parseInt(form.pts, 10);
+    const tooHigh = Number.isFinite(n) && n > 0 && sums && n > room;
+    const valid = Number.isFinite(n) && n !== 0 && Math.abs(n) <= 1000 && form.reason.trim().length >= 3 && !!form.day && !tooHigh;
+    const notApplied = loadErr && /could not find the function|PGRST202|admin_series_pacer/i.test(`${loadErr.code ?? ''} ${loadErr.message ?? ''}`);
+
+    const price = async () => {
+        const place = parseInt(target, 10);
+        if (!Number.isFinite(place) || place < 1) { toast.error('Enter a place, 1 or more'); return; }
+        setPriced('busy');
+        const { data: r, error } = await supabase.rpc('admin_series_points_for_place', {
+            p_slug: round.slug, p_user: row.user_id, p_place: place, p_members_only: false,
+        });
+        if (error) { setPriced(null); toast.error(sentence(rpcError(error))); return; }
+        setPriced(r);
+        if (r.ok && r.delta !== 0) takePlace(r.place, r.delta);
+    };
+    const takePlace = (place, delta) => {
+        setForm(f => ({ ...f, pts: String(delta), day: days[0], reason: f.reason || `Moved to ${ordinal(place)} on the board: ` }));
+    };
+
+    const apply = async () => {
+        if (!valid) return;
+        const verb = n > 0 ? `Add ${n} points to` : `Take ${-n} points from`;
+        if (!window.confirm(`${verb} the pacer ${row.name} on ${fmtDay(form.day)}?\n\nReason: ${form.reason.trim()}\n\nThe board moves straight away. Pacers stay under the real 3rd and are never in a prize.`)) return;
+        setBusy(true);
+        try {
+            const { data: r, error } = await supabase.rpc('admin_series_adjust_pacer', {
+                p_slug: round.slug, p_pacer: row.user_id, p_points: n, p_day: form.day, p_reason: form.reason.trim(),
+            });
+            if (error) { toast.error(sentence(rpcError(error))); return; }
+            await logAction(user.id, 'series_pacer_adjust', 'series_pacer', row.user_id, {
+                round: round.slug, adjustment: r.adjustment_id, name: row.name, points: n, day: form.day, reason: form.reason.trim(), via: mode,
+                place: mode === 'place' && priced && priced !== 'busy' ? priced.place : null,
+                now: { points: r.points, rank: r.rank },
+            });
+            toast.success(`${signed(n)} for ${row.name}: now ${ordinal(r.rank)} on the board, ${fmtN(r.points)} pts`);
+            setForm(f => ({ pts: '', reason: '', day: f.day }));
+            setPriced(null);
+            setTarget('');
+            load();
+            onChanged?.();
+        } finally {
+            setBusy(false);
+        }
+    };
+
+    const remove = async (a) => {
+        const why = window.prompt(`Remove ${signed(a.points)} on ${fmtDay(a.day)} (“${a.reason}”) from the pacer ${row.name}?\n\nWhy? (optional)`);
+        if (why === null) return;
+        const { data: r, error } = await supabase.rpc('admin_series_remove_adjustment', { p_id: a.id, p_reason: why.trim() || null });
+        if (error) { toast.error(sentence(rpcError(error))); return; }
+        await logAction(user.id, 'series_adjust_removed', 'series_pacer', row.user_id, {
+            round: round.slug, adjustment: a.id, name: row.name, points: a.points, day: a.day, reason: a.reason, why: why.trim() || null,
+            now: { points: r.points, rank: r.rank },
+        });
+        toast.success(`Removed: ${row.name} is ${r.rank ? `${ordinal(r.rank)} on the board` : 'off the board'}, ${fmtN(r.points)} pts`);
+        load();
+        onChanged?.();
+    };
+
+    const adjs = data?.adjustments ?? [];
+    const planDays = [...(data?.days ?? [])].reverse();
+    return (
+        <div className="fixed inset-0 z-[200] bg-black/40 flex items-start justify-center p-6 overflow-y-auto" onClick={onClose}>
+            <div className={`${card} w-full max-w-5xl my-6 shadow-2xl`} onClick={e => e.stopPropagation()}>
+                <div className="flex items-start gap-4 px-7 pt-6 pb-5 border-b border-[#F0F0EC]">
+                    <div className="w-11 h-11 rounded-full bg-[#9CA3AF]/15 text-[#6B7280] flex items-center justify-center shrink-0"><Bot size={18} /></div>
+                    <div className="flex-1 min-w-0">
+                        <div className="text-[9.5px] font-black uppercase tracking-[0.28em] text-[#999999] mb-1">Adjust a pacer · {round.name}</div>
+                        <div className="text-xl font-bold text-[#1A1A1A] tracking-tight flex items-center gap-2.5">
+                            <span>{flag(data?.pacer?.country)} {data?.pacer?.name ?? row.name}</span>
+                            <Pill color="#9CA3AF"><Bot size={10} /> Pacer</Pill>
+                        </div>
+                        {st ? (
+                            <div className="text-[12.5px] text-[#666666] mt-1">
+                                <b className="text-[#1A1A1A]">{ordinal(st.rank)}</b> on the board of {fmtN(st.board)} · <b className="text-[#1A1A1A]">{fmtN(st.points)}</b> pts{st.adjusted ? ` (${signed(st.adjusted)} adjusted)` : ''}
+                                {data.pacer?.city ? ` · ${data.pacer.city}` : ''} · never in the Draw or a prize
+                            </div>
+                        ) : data && !loadErr ? (
+                            <div className="text-[12.5px] text-[#E11D48] mt-1">Not on the board right now: switched off, or their seat went to a member.</div>
+                        ) : null}
+                    </div>
+                    <button className={btnQuiet} onClick={onClose}><X size={13} /> Close</button>
+                </div>
+
+                {loadErr && (
+                    <div className="mx-7 mt-5 flex items-start gap-2.5 px-5 py-4 rounded-2xl border border-[#F43F5E]/30 bg-[#FFF1F2] text-[13px] text-[#BE123C]">
+                        <AlertTriangle size={15} className="shrink-0 mt-0.5" />
+                        <span>{notApplied
+                            ? <>Pacer adjustments aren’t switched on in this database yet: the <b>series_pacer_adjustments</b> migration (20261130120000) hasn’t been applied.</>
+                            : <>Couldn’t load {row.name}: {loadErr.message}</>}</span>
+                    </div>
+                )}
+
+                {!data ? <div className="p-7"><Loading /></div> : (
+                    <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,400px)_minmax(0,1fr)]">
+                        <div className="px-7 py-6 lg:border-r border-[#F0F0EC]">
+                            {frozen ? (
+                                <p className="text-[12.5px] text-[#9A3412] bg-[#FFF7ED] border border-[#F97316]/30 rounded-2xl px-4 py-3">{round.name}’s results are confirmed, so its board is final.</p>
+                            ) : !st ? (
+                                <p className="text-[12.5px] text-[#999999]">Only a pacer on the board can be adjusted.</p>
+                            ) : (
+                                <>
+                                    <div className="flex gap-1.5 mb-5 p-1 bg-[#F4F4F1] rounded-xl">
+                                        {[['place', 'Move to a place', ArrowUpDown], ['points', 'Add or take points', SlidersHorizontal]].map(([k, label, Icon]) => (
+                                            <button key={k} onClick={() => { setMode(k); setPriced(null); }}
+                                                className={`flex-1 flex items-center justify-center gap-2 h-9 rounded-lg text-[10.5px] font-bold uppercase tracking-[0.14em] transition-all ${mode === k ? 'bg-white text-[#1A1A1A] shadow-sm' : 'text-[#888888] hover:text-[#1A1A1A]'}`}>
+                                                <Icon size={13} /> {label}
+                                            </button>
+                                        ))}
+                                    </div>
+
+                                    {mode === 'place' && (
+                                        <div className="mb-5 pb-5 border-b border-[#F0F0EC]">
+                                            <div className="flex flex-wrap items-end gap-2">
+                                                <Field label="To board place">
+                                                    <input type="number" min={4} className={`${input} w-24`} value={target} autoFocus
+                                                        onChange={e => { setTarget(e.target.value); setPriced(null); }}
+                                                        onKeyDown={e => { if (e.key === 'Enter') price(); }} placeholder={String(st.rank ?? '')} />
+                                                </Field>
+                                                <button className={`${btnQuiet} flex-1`} onClick={price} disabled={!target || priced === 'busy'}>
+                                                    {priced === 'busy' ? <LoaderCircle size={13} className="animate-spin" /> : <ArrowUpDown size={13} />} Work it out
+                                                </button>
+                                            </div>
+                                            <p className="text-[11px] text-[#999999] mt-2 leading-snug">
+                                                The place members see in the app. Places 1–3 are always members: a pacer stays under the real 3rd. Worked out from the board as it is now; people keep logging and pacers keep to their plan, so it moves.
+                                            </p>
+                                            {priced && priced !== 'busy' && (
+                                                <div className="mt-3 px-4 py-3 rounded-2xl bg-[#F5F3FF] border border-[#7C3AED]/20 text-[12.5px] text-[#4C1D95]">
+                                                    {priced.ok ? (
+                                                        priced.delta === 0
+                                                            ? <>They’re already {ordinal(priced.place)}.</>
+                                                            : <>{ordinal(priced.from)} → <b>{ordinal(priced.place)}</b>: <b>{signed(priced.delta)}</b> pts ({fmtN(priced.points_now)} → {fmtN(priced.points)}). Filled in below.</>
+                                                    ) : (
+                                                        <>
+                                                            {priced.why === 'ceiling'
+                                                                ? <>{ordinal(priced.place)} is out of reach: a pacer stays under the real 3rd ({fmtN((priced.ceiling ?? 0) + 1)} pts).</>
+                                                                : <>No room at {ordinal(priced.place)}: the two around it are level on {fmtN(priced.ahead?.points)} pts.</>}
+                                                            {priced.options?.length > 0 && <span className="flex gap-2 mt-2 flex-wrap">
+                                                                {priced.options.map(o => (
+                                                                    <button key={o.place} className={btnQuiet} onClick={() => { setTarget(String(o.place)); setPriced({ ...priced, ok: true, place: o.place, points: o.points, delta: o.delta }); if (o.delta !== 0) takePlace(o.place, o.delta); }}>
+                                                                        {ordinal(o.place)} · {signed(o.delta) || '±0'}
+                                                                    </button>
+                                                                ))}
+                                                            </span>}
+                                                        </>
+                                                    )}
+                                                </div>
+                                            )}
+                                        </div>
+                                    )}
+
+                                    <div className="grid grid-cols-2 gap-3">
+                                        <Field label="Points" hint={sums ? `Up to ${signed(room) || '+0'} (under the real 3rd).` : undefined}>
+                                            <input type="number" className={input} value={form.pts} placeholder="e.g. 10" onChange={e => set({ pts: e.target.value })} />
+                                        </Field>
+                                        <Field label="Day" hint="Today moves their +today; an earlier day doesn’t.">
+                                            <select className={input} value={form.day} onChange={e => set({ day: e.target.value })}>
+                                                {days.map(d => <option key={d} value={d}>{fmtDay(d)}</option>)}
+                                            </select>
+                                        </Field>
+                                    </div>
+                                    <div className="mt-3">
+                                        <Field label="Reason">
+                                            <input className={`${input} w-full`} maxLength={300} value={form.reason} onChange={e => set({ reason: e.target.value })}
+                                                onKeyDown={e => { if (e.key === 'Enter') apply(); }} placeholder="e.g. Sat level with a member on 120, moved down" />
+                                        </Field>
+                                    </div>
+                                    {tooHigh && <p className="mt-2 text-[11.5px] text-[#E11D48]">Pacers stay under the real 3rd ({fmtN(sums.ceiling + 1)} pts): {room > 0 ? `add ${room} at most.` : 'this one is already as high as a pacer can go.'}</p>}
+                                    <button className={`${btnGold} w-full mt-4`} disabled={!valid || busy} onClick={apply}>
+                                        {busy ? <LoaderCircle size={13} className="animate-spin" /> : <Check size={13} />}
+                                        {Number.isFinite(n) && n !== 0 ? `${n > 0 ? 'Add' : 'Take'} ${Math.abs(n)} pts ${n > 0 ? 'on' : 'from'} ${fmtDay(form.day)}` : 'Apply'}
+                                    </button>
+                                </>
+                            )}
+
+                            <div className="mt-7">
+                                <div className="text-[9.5px] font-black uppercase tracking-[0.25em] text-[#999999] mb-2">Adjustments{adjs.length ? ` · ${adjs.length}` : ''}</div>
+                                {adjs.length === 0 ? <p className="text-[12px] text-[#AAAAAA]">None yet.</p> : (
+                                    <div className="divide-y divide-[#F0F0EC] border border-[#F0F0EC] rounded-2xl">
+                                        {adjs.map(a => (
+                                            <div key={a.id} className={`flex items-start gap-3 px-4 py-3 ${a.removed_at ? 'opacity-50' : ''}`}>
+                                                <span className={`w-12 shrink-0 text-right tabular-nums font-semibold text-[13px] ${a.points > 0 ? 'text-[#047857]' : 'text-[#BE123C]'} ${a.removed_at ? 'line-through' : ''}`}>{signed(a.points)}</span>
+                                                <div className="flex-1 min-w-0 text-[12px] text-[#555555]">
+                                                    <div className="text-[#1A1A1A]">{a.reason}</div>
+                                                    <div className="text-[11px] text-[#999999]">
+                                                        {fmtDay(a.day)} · {a.by ?? 'admin'}, {fmtWhen(a.created_at)}
+                                                        {a.removed_at && <> · removed by {a.removed_by ?? 'admin'}, {fmtWhen(a.removed_at)}{a.removed_reason ? ` (${a.removed_reason})` : ''}</>}
+                                                    </div>
+                                                </div>
+                                                {!a.removed_at && !frozen && <button className="text-[#AAAAAA] hover:text-[#E11D48] shrink-0" title="Remove" onClick={() => remove(a)}><Undo2 size={14} /></button>}
+                                            </div>
+                                        ))}
+                                    </div>
+                                )}
+                            </div>
+                        </div>
+
+                        {/* How their points are made */}
+                        <div className="px-7 py-6 max-h-[78vh] overflow-y-auto">
+                            <div className="text-[9.5px] font-black uppercase tracking-[0.25em] text-[#999999] mb-3">How their points are made</div>
+                            {sums && (
+                                <div className="rounded-2xl border border-[#F0F0EC] divide-y divide-[#F0F0EC] text-[12.5px] mb-6">
+                                    {[
+                                        ['Their plan so far', fmtN(sums.planned), 'Planned workouts that have landed by now.'],
+                                        ['Kept under their own cap', fmtN(sums.base), `Each pacer tops out at a share of the real 3rd (theirs is ${Math.round((data.pacer?.cap ?? 0) * 100)}%), so they don’t bunch.`],
+                                        ['Adjustments', signed(sums.adjusted) || '0', 'Yours, on top.'],
+                                        ['Under the real 3rd', `${fmtN(sums.ceiling)} max`, `The real 3rd has ${fmtN(sums.ceiling + 1)}: no pacer goes level or above.`],
+                                        ['On the board', fmtN(st?.points), null],
+                                    ].map(([k, v, note]) => (
+                                        <div key={k} className="flex items-baseline gap-4 px-4 py-2.5">
+                                            <div className="flex-1 min-w-0">
+                                                <div className="text-[#1A1A1A]">{k}</div>
+                                                {note && <div className="text-[11px] text-[#999999]">{note}</div>}
+                                            </div>
+                                            <div className="tabular-nums font-semibold text-[#1A1A1A]">{v}</div>
+                                        </div>
+                                    ))}
+                                </div>
+                            )}
+                            <div className="text-[9.5px] font-black uppercase tracking-[0.25em] text-[#999999] mb-2">Their plan, day by day</div>
+                            <div className="space-y-1">
+                                {planDays.map(d => (
+                                    <div key={d.n} className="flex items-center gap-3 px-4 py-2 rounded-xl border border-[#F0F0EC] text-[12px]">
+                                        <span className="w-28 text-[#1A1A1A] font-medium">{fmtDay(d.day)}</span>
+                                        <span className="text-[#999999]">at {String(Math.floor(d.at_min / 60)).padStart(2, '0')}:{String(d.at_min % 60).padStart(2, '0')}</span>
+                                        {!d.landed && <span className="text-[10px] font-bold uppercase tracking-[0.1em] text-[#AAAAAA]">later today</span>}
+                                        <span className="ml-auto tabular-nums font-semibold text-[#1A1A1A]">{d.pts ? `${d.pts} pt${d.pts === 1 ? '' : 's'}` : <span className="text-[#CCCCCC] font-normal">rest day</span>}</span>
+                                    </div>
+                                ))}
+                            </div>
+                        </div>
+                    </div>
+                )}
+            </div>
+        </div>
+    );
+}
+
 /** Every adjustment in the round, newest first, with who made it and why. */
 function AdjustmentsSection({ round, version, onOpen, onChanged }) {
     const toast = useToast();
@@ -2283,7 +2569,7 @@ function AdjustmentsSection({ round, version, onOpen, onChanged }) {
         if (why === null) return;
         const { data: r, error } = await supabase.rpc('admin_series_remove_adjustment', { p_id: a.id, p_reason: why.trim() || null });
         if (error) { toast.error(sentence(rpcError(error))); return; }
-        await logAction(user.id, 'series_adjust_removed', 'user', a.user_id, {
+        await logAction(user.id, 'series_adjust_removed', a.pacer ? 'series_pacer' : 'user', a.user_id, {
             round: round.slug, adjustment: a.id, points: a.points, day: a.day, reason: a.reason, why: why.trim() || null,
             now: { points: r.points, rank: r.rank, real_rank: r.real_rank },
         });
@@ -2296,7 +2582,7 @@ function AdjustmentsSection({ round, version, onOpen, onChanged }) {
     const shown = showRemoved ? (list ?? []) : live;
     const removedN = (list ?? []).length - live.length;
     return (
-        <Section title="Adjustments" blurb="Points an admin added or took away by hand in this round, newest first. They count everywhere Series points do, except the wallet. Removed ones stay on the record."
+        <Section title="Adjustments" blurb="Points an admin added or took away by hand in this round, newest first, members and pacers. A member’s count everywhere Series points do, except the wallet; a pacer’s only move them on the board, always under the real 3rd. Removed ones stay on the record."
             right={removedN > 0 && <button className={btnQuiet} onClick={() => setShowRemoved(v => !v)}>{showRemoved ? <EyeOff size={13} /> : <Eye size={13} />} {showRemoved ? 'Hide' : 'Show'} removed ({removedN})</button>}>
             {err ? (
                 <div className={`${card} px-6 py-5 text-[12.5px] text-[#BE123C]`}>
@@ -2312,6 +2598,7 @@ function AdjustmentsSection({ round, version, onOpen, onChanged }) {
                             <div className="flex-1 min-w-0">
                                 <div className="text-[13px] text-[#1A1A1A]">
                                     <button className="font-semibold hover:underline" onClick={() => onOpen(a)}>{a.name}</button>
+                                    {a.pacer && <span className="ml-2"><Pill color="#9CA3AF"><Bot size={10} /> Pacer</Pill></span>}
                                     {a.member_id && <span className="ml-2 text-[10.5px] font-mono text-[#AAAAAA]">{a.member_id}</span>}
                                     <span className="ml-2 text-[#555555]">{a.reason}</span>
                                 </div>
