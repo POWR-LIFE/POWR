@@ -5,6 +5,7 @@ import type { Honour, HonourKind, HonourTier } from '@/constants/honours';
 import i18n, { getFormatLocale } from '@/lib/i18n';
 import { type SquadPrize, squadPrize } from '@/lib/seriesInvite';
 import type { SeriesPath } from '@/lib/seriesPath';
+import type { FinalTotals } from '@/lib/seriesFinalCard';
 import type { RoundTotals } from '@/lib/seriesShareCard';
 import { getSessionUser, supabase } from '@/lib/supabase';
 
@@ -146,6 +147,38 @@ export async function fetchSeriesRoundTotals(fromIso: string): Promise<RoundTota
         else if (r.type === 'cycling') t.rideKm += (r.distance_m ?? 0) / 1000;
         else if (r.type === 'gym') t.gym += 1;
         else t.workouts += 1;
+    }
+    return t;
+}
+
+/**
+ * Your whole round for the final card: each activity's count and its number
+ * (time in the gym, km, steps), from your own sessions between the round's
+ * start and its end, the same rows fetchSeriesRoundTotals counts. A failed
+ * read is null and the card leaves the activity tiles out.
+ */
+export async function fetchSeriesFinalTotals(fromIso: string, toIso: string): Promise<FinalTotals | null> {
+    const user = await getSessionUser();
+    if (!user) return null;
+    const { data, error } = await supabase
+        .from('activity_sessions')
+        .select('type, steps, distance_m, duration_sec')
+        .eq('user_id', user.id)
+        .gte('started_at', fromIso)
+        .lt('started_at', toIso)
+        .neq('type', 'sleep')
+        .neq('verification', 'manual')
+        .or('flagged.is.null,flagged.eq.false')
+        .limit(2000);
+    if (error || !Array.isArray(data)) return null;
+    const t: FinalTotals = { gym: { n: 0, sec: 0 }, run: { n: 0, km: 0 }, walk: { n: 0, steps: 0 }, ride: { n: 0, km: 0 }, other: { n: 0 } };
+    for (const r of data as { type: string; steps: number | null; distance_m: number | null; duration_sec: number | null }[]) {
+        if (r.type === 'walking') {
+            if ((r.steps ?? 0) > 0) { t.walk.n += 1; t.walk.steps += r.steps ?? 0; }
+        } else if (r.type === 'running') { t.run.n += 1; t.run.km += (r.distance_m ?? 0) / 1000; }
+        else if (r.type === 'cycling') { t.ride.n += 1; t.ride.km += (r.distance_m ?? 0) / 1000; }
+        else if (r.type === 'gym') { t.gym.n += 1; t.gym.sec += r.duration_sec ?? 0; }
+        else t.other.n += 1;
     }
     return t;
 }

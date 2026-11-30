@@ -802,7 +802,10 @@
     "starts": "{{round}} commence le {{date}}. Entrée gratuite. Touche, installe POWR et rejoins-moi.",
     "onNow": "{{round}} est en cours. Entrée gratuite. Touche, installe POWR et rejoins-moi.",
     "standing": "N° {{rank}} à {{city}} · {{season}}",
-    "standingBoard": "N° {{rank}} · {{season}}"
+    "standingBoard": "N° {{rank}} · {{season}}",
+    "final": "Classement N° {{rank}} · {{round}} · {{season}}",
+    "finalKing": "Sacré King · {{round}} · {{season}}",
+    "done": "La {{season}} est terminée. Touche pour télécharger POWR."
   },
   "shareScreen": {
     "title": "Partager la Série",
@@ -908,5 +911,63 @@
     "eachUp": "≈{{n}} places chacune",
     "themPerDay": "{{name}} +{{n}} par jour",
     "next": "À suivre"
+  },
+  "finalCard": {
+    "finalPosition": "Classement final",
+    "points": "Points",
+    "activity": "Activité",
+    "trophies": "Trophées · {{earned}}/{{total}}",
+    "crowned": "Sacré King",
+    "kingLine": "1er sur {{total}} · {{points}} pts",
+    "prize": "Prix · {{prize}}",
+    "prizeFrom": "Prix · {{prize}} offert par {{sponsor}}",
+    "winner": "Gagnant",
+    "rankPts": "N° {{rank}} · {{points}} pts",
+    "placeLine": "{{ord}} place",
+    "drawTitle": "Every Move Counts",
+    "drawLine": "Tiré au sort parmi tous les inscrits au tirage",
+    "cityTitle": "Meilleure ville",
+    "next": "{{round}} · dès le {{date}}",
+    "pack": "La meute vient\nchercher la couronne.",
+    "tile": {
+      "gym": "Salle",
+      "run": "Course",
+      "walk": "Marche",
+      "ride": "Vélo",
+      "other": "Séances"
+    },
+    "unit": {
+      "gym_one": "séance",
+      "gym_other": "séances",
+      "run_one": "sortie",
+      "run_other": "sorties",
+      "walk_one": "jour",
+      "walk_other": "jours",
+      "ride_one": "sortie",
+      "ride_other": "sorties",
+      "other_one": "séance",
+      "other_other": "séances"
+    },
+    "steps": "{{n}} pas",
+    "stat": {
+      "days": "jours actifs",
+      "top": "Top {{n}} %",
+      "topOf": "sur {{n}}",
+      "trophies_one": "trophée",
+      "trophies_other": "trophées",
+      "gym_one": "séance salle",
+      "gym_other": "séances salle",
+      "run": "course",
+      "points": "pts Series"
+    },
+    "a11y": "{{round}}, final. {{line}}"
+  },
+  "podium": {
+    "titleLight": "Podium",
+    "titleBold": "final",
+    "raced": "{{span}} · {{n}} en course",
+    "more": "{{n}} de plus",
+    "share": "Partager mon résultat",
+    "a11y": "{{place}}, {{name}}, {{points}} points"
   }
 }

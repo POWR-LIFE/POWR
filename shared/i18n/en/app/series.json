@@ -802,7 +802,10 @@
     "starts": "{{round}} starts {{date}}. Free to enter. Tap to get POWR and join me.",
     "onNow": "{{round}} is on. Free to enter. Tap to get POWR and join me.",
     "standing": "#{{rank}} in {{city}} · {{season}}",
-    "standingBoard": "#{{rank}} · {{season}}"
+    "standingBoard": "#{{rank}} · {{season}}",
+    "final": "Finished #{{rank}} · {{round}} · {{season}}",
+    "finalKing": "Crowned King · {{round}} · {{season}}",
+    "done": "The {{season}} is complete. Tap to get POWR."
   },
   "shareScreen": {
     "title": "Share the Series",
@@ -908,5 +911,63 @@
     "eachUp": "≈{{n}} places each",
     "themPerDay": "{{name}} +{{n}} a day",
     "next": "Next"
+  },
+  "finalCard": {
+    "finalPosition": "Final position",
+    "points": "Points",
+    "activity": "Activity",
+    "trophies": "Trophies · {{earned}}/{{total}}",
+    "crowned": "Crowned King",
+    "kingLine": "1st of {{total}} · {{points}} pts",
+    "prize": "Prize · {{prize}}",
+    "prizeFrom": "Prize · {{prize}} from {{sponsor}}",
+    "winner": "Winner",
+    "rankPts": "#{{rank}} · {{points}} pts",
+    "placeLine": "{{ord}} place",
+    "drawTitle": "Every Move Counts",
+    "drawLine": "Drawn from everyone in the draw",
+    "cityTitle": "Top city",
+    "next": "{{round}} · from {{date}}",
+    "pack": "The pack is coming\nfor the crown.",
+    "tile": {
+      "gym": "Gym",
+      "run": "Running",
+      "walk": "Walking",
+      "ride": "Cycling",
+      "other": "Workouts"
+    },
+    "unit": {
+      "gym_one": "session",
+      "gym_other": "sessions",
+      "run_one": "run",
+      "run_other": "runs",
+      "walk_one": "day",
+      "walk_other": "days",
+      "ride_one": "ride",
+      "ride_other": "rides",
+      "other_one": "session",
+      "other_other": "sessions"
+    },
+    "steps": "{{n}} steps",
+    "stat": {
+      "days": "active days",
+      "top": "Top {{n}}%",
+      "topOf": "of {{n}}",
+      "trophies_one": "trophy",
+      "trophies_other": "trophies",
+      "gym_one": "gym session",
+      "gym_other": "gym sessions",
+      "run": "run",
+      "points": "Series pts"
+    },
+    "a11y": "{{round}}, final. {{line}}"
+  },
+  "podium": {
+    "titleLight": "Final",
+    "titleBold": "podium",
+    "raced": "{{span}} · {{n}} raced",
+    "more": "{{n}} more",
+    "share": "Share my finish",
+    "a11y": "{{place}}, {{name}}, {{points}} points"
   }
 }

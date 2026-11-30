@@ -99,6 +99,13 @@ export function buildSeriesStandingTitle(opts: { seasonName: string; rank: strin
         : i18n.t('series:shareLink.standingBoard', { rank, season: opts.seasonName });
 }
 
+/** The final card's link title: the King's crown, else where you finished. */
+export function buildSeriesFinalTitle(opts: { seasonName: string; roundName: string; rank: string; king: boolean }): string {
+    return opts.king
+        ? i18n.t('series:shareLink.finalKing', { round: opts.roundName, season: opts.seasonName })
+        : i18n.t('series:shareLink.final', { rank: opts.rank, round: opts.roundName, season: opts.seasonName });
+}
+
 /** Grey line beneath it — the round and when it starts (or that it's on), the entry, the ask. */
 export function buildSeriesShareSubtitle(opts: { roundName: string; startsAt: number; date: string; now?: number }): string {
     const { roundName, startsAt, date, now = Date.now() } = opts;

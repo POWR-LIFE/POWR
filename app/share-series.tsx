@@ -16,23 +16,29 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { captureRef } from 'react-native-view-shot';
 
 import { useSeason } from '@/components/series/season';
+import { FINAL_CARD_RATIO, SeriesFinalCard } from '@/components/share/SeriesFinalCard';
 import { SeriesShareCard } from '@/components/share/SeriesShareCard';
 import { SeriesStandingCard, STANDING_CARD_RATIO } from '@/components/share/SeriesStandingCard';
 import { PREVIEW_HEIGHT, PREVIEW_WIDTH, SeriesStandingPreview } from '@/components/share/SeriesStandingPreview';
 import { tracked } from '@/lib/analytics';
-import { fetchSeriesBoard, fetchSeriesRoundTotals, type SeriesBoard, seriesDate, seriesNum } from '@/lib/api/series';
+import {
+  fetchSeriesBoard, fetchSeriesFinalTotals, fetchSeriesResults, fetchSeriesRoundTotals,
+  type SeriesBoard, seriesDate, seriesNum, type SeriesResults,
+} from '@/lib/api/series';
 import { publishShareImage } from '@/lib/api/share';
 import { fetchProfile } from '@/lib/api/user';
 import { SERIES_PROTOTYPE } from '@/lib/dev/seriesPrototype';
 import { SAVE_CARD_ENABLED, cardFilename, saveCardImage, saveCardNotice } from '@/lib/saveCard';
 import {
+  buildSeriesFinalTitle,
   buildSeriesShareMessage,
   buildSeriesShareSubtitle,
   buildSeriesShareTitle,
   buildSeriesStandingTitle,
   seriesInvitePath,
 } from '@/lib/seriesInvite';
-import { type CardClimb, type CardStat, cardClimb, cardRank, cardStats, type RoundTotals } from '@/lib/seriesShareCard';
+import { type FinalKind, finalKind, finalStats, finalTiles, type FinalTotals, type FinalWin } from '@/lib/seriesFinalCard';
+import { type CardClimb, type CardStat, cabinet, cardClimb, cardRank, cardStats, type RoundTotals } from '@/lib/seriesShareCard';
 import type { Honour } from '@/constants/honours';
 
 const GOLD  = '#E8D200';
@@ -99,7 +105,7 @@ export default function ShareSeriesScreen() {
   const router = useRouter();
   const { t } = useTranslation();
   const { def } = useSeason();
-  const params = useLocalSearchParams<{ round?: string; starts?: string; days?: string }>();
+  const params = useLocalSearchParams<{ round?: string; starts?: string; days?: string; final?: string }>();
   const roundName = typeof params.round === 'string' && params.round ? params.round : 'Round 01';
   const startsAt = Number(params.starts);
   const days = Number(params.days);
@@ -109,6 +115,8 @@ export default function ShareSeriesScreen() {
   const [profileName, setProfileName] = useState<string | null>(null);
   const [board, setBoard] = useState<SeriesBoard | null>(null);
   const [totals, setTotals] = useState<RoundTotals | null>(null);
+  const [finalTotals, setFinalTotals] = useState<FinalTotals | null>(null);
+  const [results, setResults] = useState<SeriesResults | null>(null);
   const [profileLoaded, setProfileLoaded] = useState(false);
   useEffect(() => {
     let active = true;
@@ -116,6 +124,15 @@ export default function ShareSeriesScreen() {
     const boardRead = fetchSeriesBoard()
       .catch(() => null)
       .then(async (b) => {
+        // A round that's over: the final card, its whole round and its announced winners.
+        if (b?.me && b.state === 'ended') {
+          const [ft, rs] = await Promise.all([
+            fetchSeriesFinalTotals(b.round.starts_at, b.round.ends_at).catch(() => null),
+            fetchSeriesResults().catch(() => null),
+          ]);
+          if (active) { setBoard(b); setFinalTotals(ft); setResults(rs); }
+          return;
+        }
         const t = b?.me && b.state !== 'upcoming' ? await fetchSeriesRoundTotals(b.round.starts_at) : null;
         if (active) { setBoard(b); setTotals(t); }
       });
@@ -130,8 +147,67 @@ export default function ShareSeriesScreen() {
     return () => { active = false; };
   }, []);
 
-  // On the board of a round that's on (or just ended): the standing card.
-  const mine = board?.me && board.state !== 'upcoming' ? board : null;
+  // On the board of a round that's over: the final card (Elliot's design,
+  // 30 Nov 2026). The King's and the prize cards only once the results are
+  // announced; until then everyone, the leader too, gets their final position.
+  const ended = board?.me && board.state === 'ended' ? board : null;
+  const endedRow = ended?.rows.find((r) => r.you) ?? null;
+  const fin = ended ? (() => {
+    const { kind, win } = finalKind(results, ended.round.slug);
+    const honours = endedRow?.honours ?? [];
+    return {
+      kind, win,
+      roundName: ended.round.name,
+      name: endedRow?.name ?? profileName ?? 'POWR member',
+      rank: ended.me!.rank,
+      total: ended.total,
+      points: ended.me!.points,
+      tiles: finalTiles(finalTotals),
+      stats: finalStats(kind, {
+        days: ended.me!.days.length, roundDays: ended.round.days, rank: ended.me!.rank, total: ended.total,
+        trophies: cabinet(honours).earned, points: ended.me!.points, totals: finalTotals,
+      }),
+      honours,
+      next: ended.next ? { name: ended.next.name, date: seriesDate(ended.next.starts_at) } : null,
+    };
+  })() : null;
+  // DEV ONLY (SERIES_PROTOTYPE): ?final=king|prize|position shows the final
+  // card on the design's sample numbers, so it can be looked at before a round
+  // has ended. Share stays off for it, as for the sample standing card.
+  const sampleKind = SERIES_PROTOTYPE && !fin && (params.final === 'king' || params.final === 'prize' || params.final === 'position')
+    ? params.final as FinalKind
+    : null;
+  const sampleFinal = sampleKind ? {
+    kind: sampleKind,
+    win: sampleKind === 'king'
+      ? { kind: 'place', place: 1, you: true, score: null, city: null, prize: null, sponsor: null } as FinalWin
+      : sampleKind === 'prize'
+        ? { kind: 'hot_streak', place: 1, you: true, score: 15, city: null, prize: null, sponsor: null } as FinalWin
+        : null,
+    roundName: board?.round.name ?? roundName,
+    name: profileName ?? 'Sam Carter',
+    rank: sampleKind === 'king' ? 1 : 47,
+    total: 1512,
+    points: sampleKind === 'king' ? 1284 : 612,
+    tiles: finalTiles({ gym: { n: 21, sec: 51_600 }, run: { n: 6, km: 38.4 }, walk: { n: 12, steps: 84_000 }, ride: { n: 3, km: 62 }, other: { n: 0 } }),
+    stats: finalStats(sampleKind, {
+      days: sampleKind === 'king' ? 16 : 15, roundDays: 16, rank: sampleKind === 'king' ? 1 : 47, total: 1512, trophies: 10, points: 612,
+      totals: { gym: { n: sampleKind === 'king' ? 48 : 21, sec: 51_600 }, run: { n: 6, km: sampleKind === 'king' ? 112 : 38.4 }, walk: { n: 12, steps: 84_000 }, ride: { n: 3, km: 62 }, other: { n: 0 } },
+    }),
+    honours: [
+      { kind: 'on_fire', tier: 'gold', count: 4 },
+      { kind: 'power', tier: 'silver', count: 2, detail: { w5: 0, w6: 0 } },
+      { kind: 'diamond', tier: 'bronze', count: 1 },
+      { kind: 'wings', tier: 'gold', count: 31 },
+      { kind: 'hive', tier: 'bronze', count: 3, detail: { active: 0 } },
+      ...(sampleKind === 'king' ? [{ kind: 'king', tier: 'gold', count: 1 }] : []),
+    ] as Honour[],
+    next: { name: 'Round 02', date: seriesDate('2026-12-15T00:00:00Z') },
+  } : null;
+  const finalCard = fin ?? sampleFinal;
+
+  // On the board of a round that's on: the standing card.
+  const mine = !finalCard && board?.me && board.state === 'running' ? board : null;
   const rank = mine ? cardRank(mine) : null;
   const myRow = mine?.rows.find((r) => r.you) ?? null;
   const live = mine && rank ? {
@@ -151,7 +227,7 @@ export default function ShareSeriesScreen() {
   // board (not joined, or before a round), so Expo Go shows the standing card
   // with the design's sample numbers instead of the invite card. Share stays
   // off for it: that would publish made-up numbers to the real share_cards.
-  const sample = !live && SERIES_PROTOTYPE ? {
+  const sample = !live && !finalCard && SERIES_PROTOTYPE ? {
     roundName: board?.round.name ?? roundName,
     day: board?.state === 'running' ? Math.max(1, board.round.day) : 2,
     days: board?.round.days ?? 16,
@@ -183,7 +259,7 @@ export default function ShareSeriesScreen() {
   // Reserve space for header (~52) + footer (~94) + gaps.
   const NON_CARD_HEIGHT = 190;
   const maxCardHeight = windowHeight - insets.top - insets.bottom - NON_CARD_HEIGHT;
-  const ratio = standing ? STANDING_CARD_RATIO : 16 / 9;
+  const ratio = finalCard ? FINAL_CARD_RATIO : standing ? STANDING_CARD_RATIO : 16 / 9;
   const previewWidth = Math.min(windowWidth - 48, 360, maxCardHeight / ratio);
 
   // Nothing remote on the card, but the first frame still has to paint
@@ -203,7 +279,7 @@ export default function ShareSeriesScreen() {
   }
 
   async function handleShare() {
-    if (!cardRef.current || !(valid || live) || busy) return;
+    if (!cardRef.current || !(valid || live || fin) || busy) return;
     setBusy('share');
     try {
       await awaitReady();
@@ -219,11 +295,17 @@ export default function ShareSeriesScreen() {
       const previewUri = live && previewRef.current
         ? await captureRef(previewRef, { format: 'jpg', quality: 0.85, width: PREVIEW_WIDTH, height: PREVIEW_HEIGHT, result: 'tmpfile' }).catch(() => null)
         : null;
-      const round = live?.roundName ?? roundName;
-      const from = mine ? Date.parse(mine.round.starts_at) : startsAt;
+      // After a round, the link asks a friend into the next one.
+      const next = ended?.next ?? null;
+      const round = fin ? (next?.name ?? fin.roundName) : live?.roundName ?? roundName;
+      const from = fin && next ? Date.parse(next.starts_at) : mine ? Date.parse(mine.round.starts_at) : startsAt;
       const shareUrl = await publishShareImage(uri, {
-        title: live ? buildSeriesStandingTitle({ seasonName: def.name, rank: seriesNum(live.rank), city: live.city }) : buildSeriesShareTitle(def.name),
-        subtitle: buildSeriesShareSubtitle({ roundName: round, startsAt: from, date: seriesDate(new Date(from).toISOString()) }),
+        title: fin
+          ? buildSeriesFinalTitle({ seasonName: def.name, roundName: fin.roundName, rank: seriesNum(fin.rank), king: fin.kind === 'king' })
+          : live ? buildSeriesStandingTitle({ seasonName: def.name, rank: seriesNum(live.rank), city: live.city }) : buildSeriesShareTitle(def.name),
+        subtitle: fin && !next
+          ? t('series:shareLink.done', { season: def.name })
+          : buildSeriesShareSubtitle({ roundName: round, startsAt: from, date: seriesDate(new Date(from).toISOString()) }),
         referralCode,
         appPath: seriesInvitePath(referralCode),
         previewUri,
@@ -295,10 +377,20 @@ export default function ShareSeriesScreen() {
       {/* Card preview */}
       <View style={styles.body}>
         {loading && <ActivityIndicator color={GOLD} />}
-        {!loading && !valid && !standing && <Text style={styles.errorText}>{t('series:shareScreen.missing')}</Text>}
+        {!loading && !valid && !standing && !finalCard && <Text style={styles.errorText}>{t('series:shareScreen.missing')}</Text>}
         {!loading && loadError && <Text style={styles.errorText}>{loadError}</Text>}
-        {!loading && sample && (
+        {!loading && (sample || sampleFinal) && (
           <Text style={styles.sampleNote}>DEV · sample numbers: this account isn&apos;t on the board</Text>
+        )}
+        {!loading && finalCard && (
+          <SeriesFinalCard
+            ref={cardRef}
+            testID="series-final-card"
+            def={def}
+            {...finalCard}
+            width={previewWidth}
+            onReady={() => { readyRef.current = true; }}
+          />
         )}
         {!loading && card && (
           <SeriesStandingCard
@@ -317,7 +409,7 @@ export default function ShareSeriesScreen() {
             <SeriesStandingPreview ref={previewRef} testID="series-standing-preview" def={def} {...card} width={PREVIEW_WIDTH / 2} />
           </View>
         )}
-        {!loading && !standing && valid && (
+        {!loading && !standing && !finalCard && valid && (
           <SeriesShareCard
             ref={cardRef}
             def={def}
@@ -333,7 +425,7 @@ export default function ShareSeriesScreen() {
 
       {/* Actions — Share sends a link preview (WhatsApp, iMessage, etc.);
           Post opens the image share sheet (TikTok, Instagram, X, Threads, etc.) */}
-      {!loading && (valid || standing) && (
+      {!loading && (valid || standing || !!finalCard) && (
         <View style={styles.footer}>
           <View style={styles.actionRow}>
             <ActionButton
@@ -341,7 +433,7 @@ export default function ShareSeriesScreen() {
               label={t('events:shareScreen.share')}
               onPress={tracked('share_series_send', handleShare)}
               loading={busy === 'share'}
-              disabled={busy !== null || !!sample}
+              disabled={busy !== null || !!sample || !!sampleFinal}
               primary
             />
             <ActionButton

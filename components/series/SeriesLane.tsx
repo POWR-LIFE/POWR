@@ -173,7 +173,7 @@ export function RaceHeader() {
  * only on the top 3; under the name, the leader's tag or last round's place.
  */
 export function SeriesLane({
-    p, rank, hit, title, isMe, dark, first, you, hideRank, bounty, onPress,
+    p, rank, hit, title, isMe, dark, first, you, hideRank, bounty, still, onPress,
 }: {
     p: Person;
     rank: number;
@@ -187,6 +187,8 @@ export function SeriesLane({
     hideRank?: boolean;
     /** An admin put a bounty on them (get_series_bounties): its tag beats the leader's. */
     bounty?: boolean;
+    /** The final board (the round is over): no move column, nothing moves any more. */
+    still?: boolean;
     /** Their round replayed (get_series_paths): only rows the server sent a path for. */
     onPress?: () => void;
 }) {
@@ -259,7 +261,7 @@ export function SeriesLane({
                 })()}
             </View>
 
-            <Move delta={dark || hideRank ? null : p.mid - rank} />
+            {!still && <Move delta={dark || hideRank ? null : p.mid - rank} />}
 
             <View style={s.ptsCol}>
                 {dark ? (
