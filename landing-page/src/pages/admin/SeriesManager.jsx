@@ -252,14 +252,18 @@ export default function SeriesManager() {
     const loadUnsettled = useCallback(async (rs) => {
         const ended = (rs ?? []).filter(r => r.published && roundState(r).key === 'ended');
         if (!ended.length) { setUnsettled([]); return; }
-        const { data, error } = await supabase.from('series_results').select('round_id, status, announced_at')
-            .in('round_id', ended.map(r => r.id)).neq('status', 'void');
+        const ids = ended.map(r => r.id);
+        const [{ data, error }, auto] = await Promise.all([
+            supabase.from('series_results').select('round_id, status, announced_at').in('round_id', ids).neq('status', 'void'),
+            // Before the auto settle migration this errors: the banner just goes without it.
+            supabase.from('series_auto_settle').select('round_id, status, run_at, note').in('round_id', ids),
+        ]);
         if (error) { setUnsettled([]); return; }
         setUnsettled(ended.map(r => {
             const live = (data ?? []).filter(x => x.round_id === r.id);
             const state = !live.length ? 'none' : live.some(x => x.status === 'provisional') ? 'provisional'
                 : live.some(x => x.announced_at) ? 'announced' : 'confirmed';
-            return { round: r, state };
+            return { round: r, state, auto: (auto.data ?? []).find(x => x.round_id === r.id) ?? null };
         }).filter(x => x.state !== 'announced'));
     }, []);
 
@@ -328,12 +332,14 @@ export default function SeriesManager() {
                     Couldn’t load the seasons ({seasonsError}). If the seasons migration was just applied, reload the page.
                 </div>
             )}
-            {unsettled.filter(u => !(tab === 'results' && u.round.slug === slug)).map(({ round: r, state }) => (
+            {unsettled.filter(u => !(tab === 'results' && u.round.slug === slug)).map(({ round: r, state, auto }) => (
                 <div key={r.id} className="mb-6 flex items-center justify-between gap-4 px-5 py-4 rounded-2xl border border-[#F97316]/30 bg-[#FFF7ED] text-[13px] text-[#9A3412]">
                     <span className="flex items-center gap-2.5">
                         <AlertTriangle size={15} className="shrink-0" />
                         <span>
                             <b>{seasons.find(x => x.id === r.season_id)?.name ?? 'The Series'} · {r.name}</b> finished on {fmtDay(lastDay(r.ends_at))}: {UNSETTLED_NOTE[state]}
+                            {auto?.status === 'scheduled' && <> It settles itself at <b>{fmtWhen(auto.run_at)}</b>.</>}
+                            {['held', 'failed'].includes(auto?.status) && <> Auto settle {auto.status === 'held' ? 'is waiting for you' : 'failed'}: {auto.note}.</>}
                         </span>
                     </span>
                     <button className={btnGold} data-leaves-prizes onClick={() => openResults(r)}><Medal size={13} /> Open Results</button>
@@ -2909,6 +2915,8 @@ function ResultsTab({ round, onChanged }) {
                 )}
             </Section>
 
+            <AutoSettle round={round} announced={announced} provisional={provisional} stamp={`${live.length}:${provisional}:${announced}`} onSaved={onChanged} />
+
             <Section title="Results"
                 right={<div className="flex items-center gap-2">
                     <button className={btnQuiet} onClick={() => setAsk({ kind: 'settle' })} disabled={live.some(r => r.status === 'confirmed')}
@@ -2980,6 +2988,127 @@ function ResultsTab({ round, onChanged }) {
             <Confirm open={ask?.kind === 'hide'} danger title="Hide the winners from the app?" confirmLabel="Hide" onCancel={() => setAsk(null)}
                 onConfirm={() => run('admin_series_announce', { p_slug: round.slug, p_on: false }, 'series_unannounce', 'Hidden from the app')} />
         </>
+    );
+}
+
+// ── Settle automatically ─────────────────────────────────────────────────────
+// 20261130190000_series_auto_settle.sql. Pick a time and the round settles,
+// confirms and announces itself then (cron every minute), as the admin who
+// picked it, through the same three functions as the buttons on this tab.
+
+const AUTO_STATUS = {
+    scheduled: { label: 'Set', color: '#3B82F6' },
+    done: { label: 'Done', color: '#10B981' },
+    held: { label: 'Waiting for you', color: '#F97316' },
+    skipped: { label: 'Skipped', color: '#9CA3AF' },
+    failed: { label: 'Failed', color: '#E11D48' },
+};
+
+/** 09:00 London on the morning the round ends; the next hour if that's gone. */
+function suggestedAutoAt(round) {
+    const nine = `${londonDay(round.ends_at)}T09:00`;
+    const now = londonInput(new Date().toISOString());
+    if (nine > now) return nine;
+    const next = new Date(Math.ceil(Date.now() / 3_600_000) * 3_600_000).toISOString();
+    return londonInput(next);
+}
+
+function AutoSettle({ round, announced, provisional, stamp, onSaved }) {
+    const toast = useToast();
+    const { user } = useAuth();
+    const [row, setRow] = useState(undefined); // undefined = loading, null = not set
+    const [missing, setMissing] = useState(false);
+    const [by, setBy] = useState(null);
+    const [edit, setEdit] = useState(false);
+    const [at, setAt] = useState(() => suggestedAutoAt(round));
+    const [ask, setAsk] = useState(null); // 'set' | 'clear'
+
+    const load = useCallback(async () => {
+        const { data, error } = await supabase.from('series_auto_settle').select('*').eq('round_id', round.id).maybeSingle();
+        if (error) { setMissing(true); setRow(null); return; }
+        setMissing(false);
+        setRow(data ?? null);
+        if (!data?.set_by) { setBy(null); return; }
+        if (data.set_by === user?.id) { setBy('you'); return; }
+        const { data: p } = await supabase.from('profiles').select('display_name, username').eq('id', data.set_by).maybeSingle();
+        setBy(p?.display_name || p?.username || 'an admin');
+    }, [round.id, user?.id]);
+    useEffect(() => { load(); }, [load, stamp]);
+
+    const save = async (value) => {
+        const { data, error } = await supabase.rpc('admin_series_auto_settle', { p_slug: round.slug, p_at: value ? londonValue(value) : null });
+        if (error) { toast.error(rpcError(error)); return; }
+        await logAction(user.id, value ? 'series_auto_settle_set' : 'series_auto_settle_clear', 'series_round', round.id,
+            { round: round.slug, run_at: data?.run_at ?? null });
+        toast.success(value ? `Settles itself at ${fmtWhen(data.run_at)}` : 'Auto settle cleared');
+        setAsk(null);
+        setEdit(false);
+        load();
+        onSaved?.();
+    };
+
+    if (row === undefined) return null;
+    const scheduled = row?.status === 'scheduled';
+    const ran = row && !scheduled;
+    const canPick = !announced && !missing;
+    // Results drawn by hand: confirm them first, then a time only announces them.
+    const waiting = canPick && !scheduled && provisional > 0;
+    const showForm = canPick && !waiting && (edit || !scheduled);
+    const minAt = [londonInput(new Date().toISOString()), londonInput(round.ends_at)].sort().pop();
+    const tooEarly = !at || at < minAt;
+    const status = row ? AUTO_STATUS[row.status] : null;
+    const atLabel = at ? `${fmtDay(at)} at ${at.slice(11, 16)}` : '';
+
+    return (
+        <Section title="Settle automatically"
+            blurb="Pick a time and the round settles, confirms and announces itself then, as you, the same way the buttons below do. It stops and waits for you if a place or a prize is tied, or if the results were drawn by hand and aren’t confirmed yet. Confirm by hand first and it only announces at the time.">
+            <div className={`${card} p-6 flex flex-wrap items-center justify-between gap-5`}>
+                <div className="min-w-0 flex-1">
+                    {missing ? (
+                        <p className="text-[12.5px] text-[#999999]">Needs the auto settle migration (20261130190000) on the database.</p>
+                    ) : scheduled ? (
+                        <>
+                            <div className="flex items-center gap-2.5 mb-1.5"><Pill color={status.color}>{status.label}</Pill></div>
+                            <div className="text-2xl font-light tracking-tight text-[#1A1A1A]">Settles itself at {fmtWhen(row.run_at)}</div>
+                            <div className="text-[11.5px] text-[#888888] mt-1">London time · set by {by ?? 'an admin'} on {fmtWhen(row.set_at)}</div>
+                        </>
+                    ) : ran ? (
+                        <>
+                            <div className="flex items-center gap-2.5 mb-1.5"><Pill color={status.color}>{status.label}</Pill></div>
+                            <div className="text-[13.5px] text-[#1A1A1A]">Ran at {fmtWhen(row.ran_at)}: {row.note}</div>
+                            <div className="text-[11.5px] text-[#888888] mt-1">Set by {by ?? 'an admin'} for {fmtWhen(row.run_at)}</div>
+                        </>
+                    ) : announced ? (
+                        <p className="text-[12.5px] text-[#999999]">The winners are announced.</p>
+                    ) : waiting ? (
+                        <p className="text-[12.5px] text-[#999999]">The results below are drawn but not confirmed. Confirm them, then pick a time to announce them.</p>
+                    ) : (
+                        <p className="text-[12.5px] text-[#999999]">Not set. Settle by hand below, or pick a time.</p>
+                    )}
+                    {ran && waiting && <p className="text-[11.5px] text-[#888888] mt-2">Confirm the results below, then pick a time to announce them.</p>}
+                </div>
+                {showForm ? (
+                    <div className="flex items-end gap-2">
+                        <Field label="Time (London)">
+                            <input type="datetime-local" className={input} value={at} min={minAt} onChange={e => setAt(e.target.value)} />
+                        </Field>
+                        <button className={btnGold} disabled={tooEarly} title={tooEarly ? 'Pick a time after the round ends and from now on' : undefined}
+                            onClick={() => setAsk('set')}><Timer size={13} /> {scheduled ? 'Change' : 'Set time'}</button>
+                        {edit && <button className={btnQuiet} onClick={() => setEdit(false)}>Keep it</button>}
+                    </div>
+                ) : scheduled && canPick ? (
+                    <div className="flex items-center gap-2">
+                        <button className={btnQuiet} onClick={() => { setAt(londonInput(row.run_at)); setEdit(true); }}><CalendarDays size={13} /> Change time</button>
+                        <button className={btnDanger} onClick={() => setAsk('clear')}><X size={13} /> Clear</button>
+                    </div>
+                ) : null}
+            </div>
+            <Confirm open={ask === 'set'} title={`Settle ${round.name} on ${atLabel}?`}
+                body={`On ${atLabel} (London) the round settles, confirms and announces itself, as you: the winners show in the app and anyone whose prize goes in the post is asked for their address. If a place or a prize is tied it stops after drawing and waits for you.`}
+                confirmLabel="Set time" onCancel={() => setAsk(null)} onConfirm={() => save(at)} />
+            <Confirm open={ask === 'clear'} danger title="Clear the time?" body="Nothing settles on its own. Settle, confirm and announce by hand below."
+                confirmLabel="Clear" onCancel={() => setAsk(null)} onConfirm={() => save(null)} />
+        </Section>
     );
 }
 
