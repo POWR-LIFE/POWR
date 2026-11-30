@@ -1264,7 +1264,7 @@ function BountiesTab({ round, preset, onPresetUsed }) {
                                             Bounty on <Link to={`/admin/users/${target.user_id}`} className="hover:underline">{target.name}</Link>
                                             {target.member_id && <span className="ml-2 text-[11px] font-mono text-[#AAAAAA]">{target.member_id}</span>}
                                         </div>
-                                        <div className="text-[12px] text-[#888888]">{target.place ? `Member place #${target.place} · ` : ''}{fmtN(target.points)} pts now</div>
+                                        <div className="text-[12px] text-[#888888]">{target.place ? `${ordinal(target.place)} on the board · ` : ''}{fmtN(target.points)} pts now</div>
                                     </div>
                                     <button className={btnQuiet} onClick={() => setTarget(null)}><X size={13} /> Cancel</button>
                                 </div>
@@ -1306,7 +1306,7 @@ function BountiesTab({ round, preset, onPresetUsed }) {
                                 <table className="w-full text-[13px]">
                                     <thead>
                                         <tr className="text-[9.5px] font-black uppercase tracking-[0.22em] text-[#999999] border-b border-[#F0F0EC]">
-                                            <th className="text-left px-6 py-3 w-24">Member place</th>
+                                            <th className="text-left px-6 py-3 w-24">Place</th>
                                             <th className="text-left px-2 py-3">Name</th>
                                             <th className="text-right px-2 py-3">Today</th>
                                             <th className="text-right px-2 py-3">Points</th>
@@ -1319,7 +1319,7 @@ function BountiesTab({ round, preset, onPresetUsed }) {
                                             const picked = target?.user_id === r.user_id;
                                             return (
                                                 <tr key={r.user_id} className={picked ? 'bg-[#FFF7ED]' : 'hover:bg-[#FAFAF8]'}>
-                                                    <td className="px-6 py-3 tabular-nums font-mono">{r.real_rank <= 3 ? <span className="font-bold text-[#B8A800]">{r.real_rank}</span> : r.real_rank}</td>
+                                                    <td className="px-6 py-3 tabular-nums font-mono">{r.rank <= 3 ? <span className="font-bold text-[#B8A800]">{r.rank}</span> : r.rank}</td>
                                                     <td className="px-2 py-3">
                                                         <span className="mr-2">{flag(r.country)}</span>
                                                         <Link to={`/admin/users/${r.user_id}`} className="font-medium text-[#1A1A1A] hover:underline">{r.name}</Link>
@@ -1331,7 +1331,7 @@ function BountiesTab({ round, preset, onPresetUsed }) {
                                                     <td className="px-6 py-2 text-right">
                                                         {has ? <span className="text-[10px] font-bold uppercase tracking-[0.15em] text-[#AAAAAA]">Has one</span>
                                                             : picked ? <span className="text-[10px] font-bold uppercase tracking-[0.15em] text-[#C2410C]">Picked</span>
-                                                                : <button className={btnQuiet} onClick={() => pick({ user_id: r.user_id, name: r.name, member_id: r.member_id, points: r.points, place: r.real_rank })}><Crosshair size={13} /> Put a bounty</button>}
+                                                                : <button className={btnQuiet} onClick={() => pick({ user_id: r.user_id, name: r.name, member_id: r.member_id, points: r.points, place: r.rank })}><Crosshair size={13} /> Put a bounty</button>}
                                                     </td>
                                                 </tr>
                                             );
@@ -1770,7 +1770,7 @@ function BoardTab({ round, onBounty }) {
     const pages = board ? Math.max(1, Math.ceil(board.matches / PAGE)) : 1;
     return (
         <>
-            <Section title="The board" blurb="Exactly what the app ranks, with pacers marked. “Member place” is a member’s place among members only: that’s what decides the prizes. Adjust corrects a member’s or a pacer’s points or moves them to a place, with a reason on the record. Pacers always stay under the real 3rd.">
+            <Section title="The board" blurb="Exactly what members see in the app, pacers included and marked. Pacers always stay under the real 3rd, so places 1–3 (gold) are always members: those are the paying places. Adjust corrects a member’s or a pacer’s points or moves them to a place, with a reason on the record.">
                 <div className="flex items-center gap-3 mb-4 flex-wrap">
                     <form className="relative flex-1 min-w-[260px] max-w-md" onSubmit={e => { e.preventDefault(); setPage(0); setSearch(q.trim()); }}>
                         <Search size={15} className="absolute left-4 top-1/2 -translate-y-1/2 text-[#AAAAAA]" />
@@ -1789,8 +1789,7 @@ function BoardTab({ round, onBounty }) {
                         <table className="w-full text-[13px]">
                             <thead>
                                 <tr className="text-[9.5px] font-black uppercase tracking-[0.22em] text-[#999999] border-b border-[#F0F0EC]">
-                                    <th className="text-left px-6 py-3 w-16">Board</th>
-                                    <th className="text-left px-2 py-3 w-20">Member place</th>
+                                    <th className="text-left px-6 py-3 w-20">Place</th>
                                     <th className="text-left px-2 py-3">Name</th>
                                     <th className="text-left px-2 py-3">City</th>
                                     <th className="text-right px-2 py-3">Today</th>
@@ -1802,8 +1801,7 @@ function BoardTab({ round, onBounty }) {
                             <tbody className="divide-y divide-[#F4F4F1]">
                                 {board.rows.map(r => (
                                     <tr key={r.user_id} className={r.pacer ? 'text-[#AAAAAA]' : 'text-[#1A1A1A] hover:bg-[#FAFAF8]'}>
-                                        <td className="px-6 py-3 tabular-nums font-mono">{r.rank}</td>
-                                        <td className="px-2 py-3 tabular-nums font-mono">{r.pacer ? '' : r.real_rank <= 3 ? <span className="font-bold text-[#B8A800]">{r.real_rank}</span> : r.real_rank}</td>
+                                        <td className="px-6 py-3 tabular-nums font-mono">{!r.pacer && r.rank <= 3 ? <span className="font-bold text-[#B8A800]">{r.rank}</span> : r.rank}</td>
                                         <td className="px-2 py-3">
                                             <span className="mr-2">{flag(r.country)}</span>
                                             {r.pacer ? r.name : <Link to={`/admin/users/${r.user_id}`} className="font-medium hover:underline">{r.name}</Link>}
@@ -1820,7 +1818,7 @@ function BoardTab({ round, onBounty }) {
                                             {r.pacer && started && <button className="text-[10px] font-bold uppercase tracking-[0.15em] text-[#6D28D9] hover:underline" onClick={() => setAdjusting(r)}>Adjust</button>}
                                             {!r.pacer && <>
                                                 {started && <button className="text-[10px] font-bold uppercase tracking-[0.15em] text-[#6D28D9] hover:underline mr-3" onClick={() => setAdjusting(r)}>Adjust</button>}
-                                                {running && !hunted.has(r.user_id) && <button className="text-[10px] font-bold uppercase tracking-[0.15em] text-[#C2410C] hover:underline mr-3" onClick={() => onBounty?.({ user_id: r.user_id, name: r.name, member_id: r.member_id, points: r.points, place: r.real_rank })}>Bounty</button>}
+                                                {running && !hunted.has(r.user_id) && <button className="text-[10px] font-bold uppercase tracking-[0.15em] text-[#C2410C] hover:underline mr-3" onClick={() => onBounty?.({ user_id: r.user_id, name: r.name, member_id: r.member_id, points: r.points, place: r.rank })}>Bounty</button>}
                                                 <button className="text-[10px] font-bold uppercase tracking-[0.15em] text-[#8a7600] hover:underline mr-3" onClick={() => { setCity(r.city ?? ''); setAct({ kind: 'city', row: r }); }}>City</button>
                                                 <button className="text-[10px] font-bold uppercase tracking-[0.15em] text-[#E11D48] hover:underline" onClick={() => { setAllRounds(false); setAct({ kind: 'exclude', row: r }); }}>Exclude</button>
                                             </>}
@@ -1915,7 +1913,6 @@ function AdjustPanel({ round, row, onClose, onChanged }) {
     const [mode, setMode] = useState('points'); // 'points' | 'place'
     const [form, setForm] = useState(BLANK_ADJ);
     const [target, setTarget] = useState('');
-    const [membersOnly, setMembersOnly] = useState(false);
     const [priced, setPriced] = useState(null); // admin_series_points_for_place, or 'busy'
     const [busy, setBusy] = useState(false);
     const set = (patch) => setForm(f => ({ ...f, ...patch }));
@@ -1969,7 +1966,7 @@ function AdjustPanel({ round, row, onClose, onChanged }) {
         if (!Number.isFinite(place) || place < 1) { toast.error('Enter a place, 1 or more'); return; }
         setPriced('busy');
         const { data: r, error } = await supabase.rpc('admin_series_points_for_place', {
-            p_slug: round.slug, p_user: row.user_id, p_place: place, p_members_only: membersOnly,
+            p_slug: round.slug, p_user: row.user_id, p_place: place, p_members_only: false,
         });
         if (error) { setPriced(null); toast.error(sentence(rpcError(error))); return; }
         setPriced(r);
@@ -1980,7 +1977,7 @@ function AdjustPanel({ round, row, onClose, onChanged }) {
     const takePlace = (place, delta) => {
         let day = days[0];
         if (delta < 0) day = days.find(d => (byDay[d]?.pts ?? 0) >= -delta) ?? days[0];
-        setForm(f => ({ ...f, pts: String(delta), day, activity: '', countsDay: false, reason: f.reason || `Moved to ${ordinal(place)} ${membersOnly ? 'member place' : 'on the board'}: ` }));
+        setForm(f => ({ ...f, pts: String(delta), day, activity: '', countsDay: false, reason: f.reason || `Moved to ${ordinal(place)}: ` }));
     };
 
     const apply = async () => {
@@ -1998,10 +1995,10 @@ function AdjustPanel({ round, row, onClose, onChanged }) {
             await logAction(user.id, 'series_adjust', 'user', row.user_id, {
                 round: round.slug, adjustment: r.adjustment_id, points: n, day: form.day, activity: form.activity || null,
                 counts_day: countsDay, reason: form.reason.trim(), via: mode,
-                place: mode === 'place' && priced && priced !== 'busy' ? { asked: priced.place, members_only: membersOnly } : null,
+                place: mode === 'place' && priced && priced !== 'busy' ? priced.place : null,
                 now: { points: r.points, rank: r.rank, real_rank: r.real_rank },
             });
-            toast.success(`${signed(n)} for ${row.name}: now ${r.rank ? `${ordinal(r.rank)} on the board` : 'off the board'}${r.real_rank ? ` (${ordinal(r.real_rank)} member)` : ''}, ${fmtN(r.points)} pts`);
+            toast.success(`${signed(n)} for ${row.name}: now ${r.rank ? ordinal(r.rank) : 'off the board'}, ${fmtN(r.points)} pts`);
             if (r.results_drawn) toast.info('Results are drawn but not confirmed: settle again on Results so they pick this up.');
             setForm(f => ({ ...BLANK_ADJ, day: f.day }));
             setPriced(null);
@@ -2044,7 +2041,7 @@ function AdjustPanel({ round, row, onClose, onChanged }) {
                         </div>
                         {st ? (
                             <div className="text-[12.5px] text-[#666666] mt-1">
-                                {st.rank ? <><b className="text-[#1A1A1A]">{ordinal(st.rank)}</b> on the board of {fmtN(st.board)} · <b className="text-[#1A1A1A]">{ordinal(st.real_rank)}</b> of {fmtN(st.members)} members</> : 'Hidden from leaderboards, so no place'}
+                                {st.rank ? <><b className="text-[#1A1A1A]">{ordinal(st.rank)}</b> of {fmtN(st.board)}{st.rank <= 3 ? ' (a paying place)' : ''}</> : 'Hidden from leaderboards, so no place'}
                                 {' · '}<b className="text-[#1A1A1A]">{fmtN(st.points)}</b> Series pts{st.adjusted ? ` (${signed(st.adjusted)} adjusted)` : ''}
                                 {' · '}{st.days} of {data.draw_days} days for The Draw{st.days >= data.draw_days ? ' ✓' : ''}
                             </div>
@@ -2095,25 +2092,19 @@ function AdjustPanel({ round, row, onClose, onChanged }) {
                                                         onChange={e => { setTarget(e.target.value); setPriced(null); }}
                                                         onKeyDown={e => { if (e.key === 'Enter') price(); }} placeholder={String(st.rank ?? '')} />
                                                 </Field>
-                                                <div className="flex p-1 bg-[#F4F4F1] rounded-xl h-10">
-                                                    {[[false, 'Board'], [true, 'Members']].map(([v, label]) => (
-                                                        <button key={label} onClick={() => { setMembersOnly(v); setPriced(null); }}
-                                                            className={`px-3 rounded-lg text-[10px] font-bold uppercase tracking-[0.12em] ${membersOnly === v ? 'bg-white text-[#1A1A1A] shadow-sm' : 'text-[#888888]'}`}>{label}</button>
-                                                    ))}
-                                                </div>
                                                 <button className={`${btnQuiet} flex-1`} onClick={price} disabled={!target || priced === 'busy'}>
                                                     {priced === 'busy' ? <LoaderCircle size={13} className="animate-spin" /> : <ArrowUpDown size={13} />} Work it out
                                                 </button>
                                             </div>
                                             <p className="text-[11px] text-[#999999] mt-2 leading-snug">
-                                                Board = the place members see in the app (pacers included). Members = the prize order. Worked out from the board as it is now: people keep logging and pacers re-pace, so a place is where they start from, not where they finish.
+                                                The place members see in the app. Worked out from the board as it is now: people keep logging and pacers re-pace, so a place is where they start from, not where they finish.
                                             </p>
                                             {priced && priced !== 'busy' && (
                                                 <div className="mt-3 px-4 py-3 rounded-2xl bg-[#F5F3FF] border border-[#7C3AED]/20 text-[12.5px] text-[#4C1D95]">
                                                     {priced.ok ? (
                                                         priced.delta === 0
-                                                            ? <>They’re already {ordinal(priced.place)}{priced.members_only ? ' among members' : ' on the board'}.</>
-                                                            : <>{ordinal(priced.from)} → <b>{ordinal(priced.place)}</b>{priced.members_only ? ' member place' : ' on the board'}: <b>{signed(priced.delta)}</b> Series pts ({fmtN(priced.points_now)} → {fmtN(priced.points)}). Filled in below.</>
+                                                            ? <>They’re already {ordinal(priced.place)}.</>
+                                                            : <>{ordinal(priced.from)} → <b>{ordinal(priced.place)}</b>: <b>{signed(priced.delta)}</b> Series pts ({fmtN(priced.points_now)} → {fmtN(priced.points)}). Filled in below.</>
                                                     ) : (
                                                         <>
                                                             No room at {ordinal(priced.place)}: the two around it are level on {fmtN(priced.ahead?.points)} pts, so nobody can sit between them.
@@ -2424,7 +2415,7 @@ function PacerAdjustPanel({ round, row, onClose, onChanged }) {
                                     {mode === 'place' && (
                                         <div className="mb-5 pb-5 border-b border-[#F0F0EC]">
                                             <div className="flex flex-wrap items-end gap-2">
-                                                <Field label="To board place">
+                                                <Field label="To place">
                                                     <input type="number" min={4} className={`${input} w-24`} value={target} autoFocus
                                                         onChange={e => { setTarget(e.target.value); setPriced(null); }}
                                                         onKeyDown={e => { if (e.key === 'Enter') price(); }} placeholder={String(st.rank ?? '')} />
