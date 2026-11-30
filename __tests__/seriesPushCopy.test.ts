@@ -133,3 +133,46 @@ describe('series_trophy', () => {
         expect(one({ kind: 'king', tier: 'gold', count: 1, detail: {}, round: 'Round 01' }, 'fr').title).toBe('La couronne est à toi');
     });
 });
+
+/**
+ * series_prize (20261130170000): a won prize that goes in the post and has no
+ * address yet. Opens the address form. "TBC" is never said out loud.
+ */
+describe('series_prize', () => {
+    const items = (...names: string[]) => names.map((prize) => ({ prize, kind: 'place', place: 1 }));
+
+    it('names the prize and opens the address form', () => {
+        const msg = buildMessage('series_prize', { items: items('Theragun Prime'), series: 'Autumn Series' }, 'en');
+        expect(msg.title).toBe('You won Theragun Prime');
+        expect(msg.body).toBe('Add your delivery address in POWR so we can post it to you.');
+        expect(msg.data).toMatchObject({ type: 'series_prize', route: '/series-prize' });
+    });
+
+    it('says "a prize" for a placeholder name', () => {
+        expect(buildMessage('series_prize', { items: items('TBC') }, 'en').title).toBe('You won a prize');
+        expect(buildMessage('series_prize', { items: items('Prize to be announced') }, 'en').title).toBe('You won a prize');
+        expect(buildMessage('series_prize', {}, 'en').title).toBe('You won a prize');
+    });
+
+    it('counts several wins in one push', () => {
+        const msg = buildMessage('series_prize', { items: items('Theragun Prime', 'Water bottle') }, 'en');
+        expect(msg.title).toBe('You won 2 prizes');
+        expect(msg.body).toBe('Add your delivery address in POWR so we can post them to you.');
+    });
+
+    it('reminds three days on', () => {
+        const one = buildMessage('series_prize', { items: items('Theragun Prime'), series: 'Autumn Series', reminder: true }, 'en');
+        expect(one.title).toBe('Where should we send it?');
+        expect(one.body).toBe('Theragun Prime is waiting for you. Add your address in POWR so we can post it.');
+        expect(buildMessage('series_prize', { items: items('TBC'), series: 'Autumn Series', reminder: true }, 'en').body)
+            .toBe('Your prize from the Autumn Series is waiting. Add your address in POWR so we can post it.');
+        expect(buildMessage('series_prize', { items: items('A', 'B'), reminder: true }, 'en').body)
+            .toBe('Your 2 prizes are waiting. Add your address in POWR so we can post them.');
+    });
+
+    it('speaks French and Spanish', () => {
+        expect(buildMessage('series_prize', { items: items('Theragun Prime') }, 'fr').title).toBe('Tu as gagné Theragun Prime');
+        expect(buildMessage('series_prize', { items: items('Theragun Prime'), reminder: true }, 'fr').title).toBe('On te l’envoie où ?');
+        expect(buildMessage('series_prize', { items: items('Theragun Prime') }, 'es').body).toBe('Añade tu dirección en POWR para que te lo enviemos.');
+    });
+});

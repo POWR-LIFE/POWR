@@ -9,6 +9,7 @@ import {
     RefreshCw, AlertTriangle, ShieldCheck, UserX, UserCheck, Megaphone, ImagePlus, LoaderCircle, ChevronLeft,
     ChevronRight, Shuffle, Eye, EyeOff, Bell, ExternalLink, Ticket, Crown, Zap, Timer, Flame, Flag, Lock,
     TrendingUp, Sprout, Users, Copy, Pause, Play, Tv, KeyRound, Crosshair, SlidersHorizontal, ArrowUpDown, Undo2,
+    Truck, Download,
 } from 'lucide-react';
 import { newScreenKey, seriesScreenUrl } from '../../../../shared/seriesScreen.ts';
 
@@ -43,6 +44,7 @@ const TABS = [
     { key: 'cities', label: 'Cities', icon: MapPin },
     { key: 'pacers', label: 'Pacers', icon: Bot },
     { key: 'results', label: 'Results', icon: Medal },
+    { key: 'delivery', label: 'Delivery', icon: Truck },
     { key: 'screens', label: 'Screens', icon: Tv },
 ];
 
@@ -229,6 +231,7 @@ const SERIES_PUSHES = [
     ['series_rival', '08:00 rival'],
     ['series_passed', 'Someone passed you'],
     ['series_trophy', 'Trophies'],
+    ['series_prize', 'Prize address'],
 ];
 
 export default function SeriesManager() {
@@ -381,7 +384,7 @@ export default function SeriesManager() {
                     const on = t.key === tab;
                     return (
                         <button key={t.key} data-leaves-prizes={on ? undefined : true} onClick={() => go({ tab: t.key })}
-                            className={`flex items-center gap-2 h-11 px-4 -mb-px border-b-2 text-[11px] font-bold uppercase tracking-[0.22em] whitespace-nowrap transition-all ${on ? 'border-[#B8A800] text-[#1A1A1A]' : 'border-transparent text-[#AAAAAA] hover:text-[#555555]'}`}>
+                            className={`flex items-center gap-2 h-11 px-3 -mb-px border-b-2 text-[11px] font-bold uppercase tracking-[0.16em] whitespace-nowrap transition-all ${on ? 'border-[#B8A800] text-[#1A1A1A]' : 'border-transparent text-[#AAAAAA] hover:text-[#555555]'}`}>
                             <t.icon size={14} strokeWidth={on ? 2.4 : 1.8} /> {t.label}
                         </button>
                     );
@@ -402,6 +405,7 @@ export default function SeriesManager() {
                     {tab === 'cities' && round && <CitiesTab key={round.id} round={round} />}
                     {tab === 'pacers' && round && <PacersTab key={round.id} round={round} />}
                     {tab === 'results' && round && <ResultsTab key={round.id} round={round} onChanged={() => loadUnsettled(rounds)} />}
+                    {tab === 'delivery' && round && <DeliveryTab key={round.id} round={round} />}
                 </>
             )}
         </div>
@@ -1007,7 +1011,9 @@ function PrizesTab({ round }) {
         if (!v.name?.trim()) { toast.error(v.kind === 'place' ? `The ${ordinal(v.place)} place prize needs a name` : 'A prize needs a name'); return false; }
         const row = { round_id: round.id, kind: v.kind, place: v.kind === 'place' ? v.place : null, name: v.name.trim(),
             sponsor: v.sponsor?.trim() || null, detail: v.detail?.trim() || null, image_url: v.image_url ?? null,
-            winners: v.kind === 'place' ? 1 : Math.max(1, Number(v.winners) || 1), updated_at: new Date().toISOString() };
+            winners: v.kind === 'place' ? 1 : Math.max(1, Number(v.winners) || 1), updated_at: new Date().toISOString(),
+            // Only sent once the row knows the column (20261130170000), so a save never fails before it's applied.
+            ...('ships' in v ? { ships: v.ships !== false } : {}) };
         const res = r.id.startsWith('new')
             ? await supabase.from('series_prizes').insert(row).select().single()
             : await supabase.from('series_prizes').update(row).eq('id', r.id).select().single();
@@ -1094,12 +1100,24 @@ function PrizeRow({ r, many, dirty, onChange, onSave, onRemove }) {
                     </div>
                 ) : <div />}
                 <input className={`${input} col-span-2`} maxLength={240} value={r.detail ?? ''} placeholder="One line · e.g. A 2-hour ritual with spa access" onChange={e => onChange({ detail: e.target.value })} />
+                <ShipsToggle value={r.ships !== false} onChange={ships => onChange({ ships })} className="col-span-2" />
             </div>
             <div className="flex flex-col gap-2">
                 <button className={btnGold} onClick={onSave} disabled={!dirty}><Save size={13} /> Save</button>
                 <button className={btnDanger} onClick={onRemove}><Trash2 size={13} /></button>
             </div>
         </div>
+    );
+}
+
+/** "Goes in the post": the winner is asked for an address (20261130170000). Off for a code, a voucher, or a prize collected in person. */
+function ShipsToggle({ value, onChange, className = '' }) {
+    return (
+        <label className={`flex items-center gap-2.5 text-[12px] text-[#555555] cursor-pointer select-none ${className}`}>
+            <input type="checkbox" className="accent-[#B8A800] w-4 h-4" checked={value} onChange={e => onChange(e.target.checked)} />
+            <Truck size={13} className="text-[#999999]" />
+            {value ? 'Goes in the post: the winner is asked for their address' : 'Not posted (a code, a voucher, collected in person): nobody is asked for an address'}
+        </label>
     );
 }
 
@@ -1136,7 +1154,7 @@ function PrizeImage({ value, onChange }) {
 // Mode). Never points, and apart from the one-prize-each results.
 
 const BOUNTY_ENDED = { admin: 'Ended here', expired: 'End time passed', round_over: 'Round finished', target_out: 'They left the board' };
-const BLANK_BOUNTY = { prize: '', detail: '', sponsor: '', image_url: null, ends: '' };
+const BLANK_BOUNTY = { prize: '', detail: '', sponsor: '', image_url: null, ends: '', ships: true };
 const sentence = (t) => (t ? t[0].toUpperCase() + t.slice(1) : t);
 
 function BountiesTab({ round, preset, onPresetUsed }) {
@@ -1207,9 +1225,14 @@ function BountiesTab({ round, preset, onPresetUsed }) {
         };
         const { data, error } = await supabase.rpc('admin_series_place_bounty', args);
         if (error) { toast.error(sentence(rpcError(error))); return; }
+        // Not posted: nobody is asked for an address when it's claimed (20261130170000).
+        if (!form.ships) {
+            const off = await supabase.rpc('admin_series_bounty_ships', { p_id: data.id, p_ships: false });
+            if (off.error) toast.error(`Bounty placed, but it’s still set to go in the post: ${sentence(rpcError(off.error))}`);
+        }
         await logAction(user.id, 'series_bounty_place', 'user', target.user_id, {
             round: round.slug, bounty: data.id, name: target.name, prize: args.p_prize, sponsor: args.p_sponsor,
-            detail: args.p_detail, ends_at: args.p_ends_at, ahead: data.ahead, chasers: data.chasers,
+            detail: args.p_detail, ends_at: args.p_ends_at, ahead: data.ahead, chasers: data.chasers, ships: form.ships,
         });
         toast.success(`Bounty on ${target.name}: ${data.chasers} member${data.chasers === 1 ? '' : 's'} can claim it`);
         setConfirming(false);
@@ -1282,6 +1305,7 @@ function BountiesTab({ round, preset, onPresetUsed }) {
                                                 {form.ends && <button className="text-[#AAAAAA] hover:text-[#1A1A1A]" onClick={() => set({ ends: '' })} title="No end time"><X size={14} /></button>}
                                             </div>
                                             <input className={`${input} col-span-2`} maxLength={200} value={form.detail} placeholder="Note for the team (not shown in the app) · e.g. Gymshark send the code" onChange={e => set({ detail: e.target.value })} />
+                                            <ShipsToggle value={form.ships} onChange={ships => set({ ships })} className="col-span-2" />
                                             <p className="col-span-2 text-[11px] text-[#999999]">Ends (London) is optional: with none it runs until someone claims it, you end it or the round finishes.</p>
                                         </div>
                                         <button className={btnGold} disabled={!form.prize.trim()} onClick={() => setConfirming(true)}><Crosshair size={13} /> Place</button>
@@ -1347,7 +1371,7 @@ function BountiesTab({ round, preset, onPresetUsed }) {
                 )}
             </Section>
 
-            <Section title="Claimed and ended" blurb="Winners here are yours to deliver: they aren’t part of Results.">
+            <Section title="Claimed and ended" blurb="They aren’t part of Results. A claimed bounty that goes in the post shows on Delivery, where the winner’s address comes in.">
                 {done.length === 0 ? <div className={`${card} px-6 py-5 text-[12.5px] text-[#999999]`}>None yet.</div> : (
                     <div className={`${card} divide-y divide-[#F0F0EC]`}>
                         {done.map(b => <BountyLine key={b.id} b={b} />)}
@@ -2950,11 +2974,251 @@ function ResultsTab({ round, onChanged }) {
             <Confirm open={ask?.kind === 'confirm'} title="Confirm these results?" body="Confirmed results can’t be wiped by settling again: only redrawn one at a time."
                 confirmLabel="Confirm" onCancel={() => setAsk(null)}
                 onConfirm={() => run('admin_series_confirm', { p_slug: round.slug }, 'series_confirm', (n) => `${n} confirmed`)} />
-            <Confirm open={ask?.kind === 'announce'} title="Announce the winners?" body="They show in the app when the round is over. Send a Broadcast too if you want a push."
+            <Confirm open={ask?.kind === 'announce'} title="Announce the winners?" body="They show in the app when the round is over. Winners of a prize that goes in the post are asked for their address in the app (and by push, if Prize address is on): follow them on Delivery. Send a Broadcast too if you want everyone told."
                 confirmLabel="Announce" onCancel={() => setAsk(null)}
                 onConfirm={() => run('admin_series_announce', { p_slug: round.slug, p_on: true }, 'series_announce', 'Announced: the winners are in the app')} />
             <Confirm open={ask?.kind === 'hide'} danger title="Hide the winners from the app?" confirmLabel="Hide" onCancel={() => setAsk(null)}
                 onConfirm={() => run('admin_series_announce', { p_slug: round.slug, p_on: false }, 'series_unannounce', 'Hidden from the app')} />
+        </>
+    );
+}
+
+// ── Delivery ─────────────────────────────────────────────────────────────────
+// 20261130170000_series_prize_delivery.sql. Every prize won this round that
+// goes in the post: confirmed + announced results, and claimed bounties, whose
+// prize is set to "Goes in the post". Winners add their address in the app
+// (Series → Your prize, or the series_prize push); type one in here if they
+// sent it another way. Addresses are wiped 90 days after posting.
+
+const DELIVERY_STATUS = {
+    owed: { label: 'Waiting for address', color: '#F97316' },
+    address_in: { label: 'Ready to post', color: '#3B82F6' },
+    posted: { label: 'Posted', color: '#10B981' },
+    delivered: { label: 'Delivered', color: '#059669' },
+    not_needed: { label: 'Not posted', color: '#9CA3AF' },
+};
+const DELIVERY_ERROR_TEXT = {
+    missing_name: 'Add the full name for the parcel.',
+    missing_line1: 'Add the first line of the address.',
+    long_line2: 'Keep address line 2 under 100 characters.',
+    missing_city: 'Add the town or city.',
+    bad_postcode: 'That isn’t a UK postcode.',
+    bad_phone: 'That isn’t a phone number.',
+    no_address: 'Add an address first.',
+    no_such_win: 'That win no longer stands. Refresh.',
+    bad_status: 'Unknown status.',
+};
+const deliveryError = (e) => DELIVERY_ERROR_TEXT[(e?.message ?? '').trim()] ?? sentence(rpcError(e));
+const BLANK_ADDR = { name: '', line1: '', line2: '', city: '', postcode: '', phone: '' };
+const addrLines = (a) => (a ? [a.name, a.line1, a.line2, a.city, a.postcode, 'United Kingdom'].filter(Boolean) : []);
+const csvCell = (v) => {
+    const s = v == null ? '' : String(v);
+    return /[",\n]/.test(s) ? `"${s.replaceAll('"', '""')}"` : s;
+};
+const winLabel = (r) => (r.prize_kind === 'bounty' ? 'Bounty'
+    : r.prize_kind === 'place' ? `${ordinal(r.place)} · ${PLACE_NAMES[r.place - 1] ?? 'place'}`
+        : r.prize_kind === 'draw' ? `Every Move Counts #${r.place}`
+            : KIND_LABEL[r.prize_kind] ?? r.prize_kind);
+
+function DeliveryTab({ round }) {
+    const toast = useToast();
+    const { user } = useAuth();
+    const [rows, setRows] = useState(null);
+    const [loadError, setLoadError] = useState(null);
+    const [edit, setEdit] = useState(null);      // { row, addr }
+    const [posting, setPosting] = useState(null); // { row, carrier, tracking, note }
+    const [ask, setAsk] = useState(null);         // { kind: 'not_needed' | 'delivered' | 'open', row }
+
+    const load = useCallback(async () => {
+        const { data, error } = await supabase.rpc('admin_series_deliveries', { p_slug: round.slug });
+        setLoadError(error ?? null);
+        setRows(error ? [] : (data ?? []));
+    }, [round.slug]);
+    useEffect(() => { load(); }, [load]);
+    const notApplied = loadError && /admin_series_deliveries|could not find the function|PGRST202/i.test(`${loadError.code ?? ''} ${loadError.message ?? ''}`);
+
+    const live = (rows ?? []).filter(r => !r.withdrawn);
+    const count = (st) => live.filter(r => r.status === st).length;
+    const ready = live.filter(r => r.status === 'address_in');
+
+    const saveAddress = async () => {
+        const { row, addr } = edit;
+        const { error } = await supabase.rpc('admin_series_delivery_address', {
+            p_kind: row.kind, p_id: row.id, p_name: addr.name, p_line1: addr.line1, p_line2: addr.line2 || null,
+            p_city: addr.city, p_postcode: addr.postcode, p_phone: addr.phone || null,
+        });
+        if (error) { toast.error(deliveryError(error)); return; }
+        // The address itself never goes in the audit log.
+        await logAction(user.id, 'series_delivery_address', 'user', row.user.id, { round: round.slug, kind: row.kind, win: row.id, prize: row.prize });
+        toast.success(`Address saved for ${row.user.name}`);
+        setEdit(null);
+        load();
+    };
+    const mark = async (row, status, extra = {}) => {
+        const { error } = await supabase.rpc('admin_series_delivery_mark', {
+            p_kind: row.kind, p_id: row.id, p_status: status,
+            p_carrier: extra.carrier ?? null, p_tracking: extra.tracking ?? null, p_note: extra.note ?? null,
+        });
+        if (error) { toast.error(deliveryError(error)); return false; }
+        await logAction(user.id, `series_delivery_${status}`, 'user', row.user.id, {
+            round: round.slug, kind: row.kind, win: row.id, prize: row.prize,
+            ...(status === 'posted' ? { carrier: extra.carrier || null, tracking: extra.tracking || null } : {}),
+        });
+        toast.success({ posted: 'Marked posted', delivered: 'Marked delivered', not_needed: 'Marked as not posted', open: 'Reopened' }[status]);
+        setAsk(null);
+        setPosting(null);
+        load();
+        return true;
+    };
+    const copy = async (text, what) => {
+        try { await navigator.clipboard.writeText(text); toast.success(`${what} copied`); }
+        catch { toast.error('Couldn’t copy: select and copy it instead'); }
+    };
+    const download = () => {
+        const head = ['Prize', 'Won', 'Name on parcel', 'Address line 1', 'Address line 2', 'Town or city', 'Postcode', 'Country', 'Phone',
+            'Member', 'POWR ID', 'Email', 'Status', 'Carrier', 'Tracking'];
+        const body = live.filter(r => r.address).map(r => [r.prize, winLabel(r), r.address.name, r.address.line1, r.address.line2, r.address.city,
+            r.address.postcode, 'United Kingdom', r.address.phone, r.user.name, r.user.referral_code, r.user.email,
+            DELIVERY_STATUS[r.status]?.label ?? r.status, r.carrier, r.tracking]);
+        const csv = [head, ...body].map(line => line.map(csvCell).join(',')).join('\n');
+        const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `${round.slug}-deliveries.csv`;
+        a.click();
+        URL.revokeObjectURL(url);
+        logAction(user.id, 'series_delivery_export', 'series_round', round.id, { round: round.slug, rows: body.length });
+    };
+
+    if (!rows) return <Loading />;
+    return (
+        <>
+            {loadError && (
+                <div className="mb-8 flex items-start gap-2.5 px-5 py-4 rounded-2xl border border-[#F43F5E]/30 bg-[#FFF1F2] text-[13px] text-[#BE123C]">
+                    <AlertTriangle size={15} className="shrink-0 mt-0.5" />
+                    <span>{notApplied
+                        ? <>Prize delivery isn’t switched on in this database yet: the <b>series_prize_delivery</b> migration (20261130170000) hasn’t been applied.</>
+                        : <>Couldn’t load the deliveries: {loadError.message}</>}</span>
+                </div>
+            )}
+            <div className="grid md:grid-cols-4 gap-4 mb-10">
+                <Stat label="Waiting for address" value={fmtN(count('owed'))} sub="asked in the app" tone={count('owed') ? '#F97316' : undefined} />
+                <Stat label="Ready to post" value={fmtN(count('address_in'))} sub="address in" tone={count('address_in') ? '#3B82F6' : undefined} />
+                <Stat label="Posted" value={fmtN(count('posted'))} sub="on its way" />
+                <Stat label="Delivered" value={fmtN(count('delivered'))} sub={count('not_needed') ? `${fmtN(count('not_needed'))} not posted` : 'all done'} />
+            </div>
+
+            <Section title="Prizes to post"
+                blurb="Every prize won this round that goes in the post: confirmed and announced results, and claimed bounties. Winners add their address in the app (Series → Your prize); the Prize address push asks them if it’s switched on. UK only. Addresses are deleted 90 days after a prize is posted. Set a prize that isn’t posted (a code, collected in person) to not posted on Prizes or Bounties before you announce."
+                right={<div className="flex items-center gap-2">
+                    <button className={btnQuiet} onClick={load}><RefreshCw size={13} /> Refresh</button>
+                    <button className={btnQuiet} disabled={!ready.length}
+                        onClick={() => copy(ready.map(r => addrLines(r.address).join('\n')).join('\n\n'), `${ready.length} address${ready.length === 1 ? '' : 'es'}`)}>
+                        <Copy size={13} /> Copy ready
+                    </button>
+                    <button className={btnQuiet} disabled={!live.some(r => r.address)} onClick={download}><Download size={13} /> CSV</button>
+                </div>}>
+                {rows.length === 0 ? <Empty icon={Truck} text={notApplied ? 'Not switched on yet' : 'Nothing to post yet: results aren’t announced'} /> : (
+                    <div className={`${card} divide-y divide-[#F4F4F1] overflow-hidden`}>
+                        {rows.map(r => {
+                            const st = DELIVERY_STATUS[r.status] ?? { label: r.status, color: '#9CA3AF' };
+                            const editing = edit?.row.id === r.id;
+                            const post = posting?.row.id === r.id;
+                            return (
+                                <div key={`${r.kind}-${r.id}`} className={`px-6 py-5 ${r.withdrawn ? 'opacity-55' : ''}`}>
+                                    <div className="flex items-start gap-5">
+                                        <div className="w-40 shrink-0">
+                                            <div className="text-[10px] font-black uppercase tracking-[0.16em] text-[#B8A800]">{winLabel(r)}</div>
+                                            <div className="text-[13.5px] font-semibold text-[#1A1A1A] mt-1">{r.prize}</div>
+                                            {r.sponsor && <div className="text-[11.5px] text-[#999999]">from {r.sponsor}</div>}
+                                        </div>
+                                        <div className="w-56 shrink-0 min-w-0">
+                                            <Link to={`/admin/users/${r.user.id}`} className="text-[13.5px] font-semibold text-[#1A1A1A] hover:underline">{r.user.name}</Link>
+                                            <span className="ml-2 text-[10.5px] font-mono text-[#AAAAAA]">{r.user.referral_code}</span>
+                                            {r.user.email && <div className="text-[11.5px] truncate"><a className="text-[#555555] hover:underline" href={`mailto:${r.user.email}`}>{r.user.email}</a></div>}
+                                            <div className="text-[11px] text-[#AAAAAA] mt-1">
+                                                Won {fmtWhen(r.won_at)}{r.pushes ? ` · asked ${r.pushes}× (last ${fmtWhen(r.pushed_at)})` : ''}
+                                            </div>
+                                        </div>
+                                        <div className="flex-1 min-w-0 text-[12.5px] leading-relaxed text-[#1A1A1A]">
+                                            {r.address ? (
+                                                <>
+                                                    {addrLines(r.address).map((l, i) => <div key={i}>{l}</div>)}
+                                                    {r.address.phone && <div className="text-[#888888]">{r.address.phone}</div>}
+                                                    <div className="text-[11px] text-[#AAAAAA] mt-1">
+                                                        {r.address_by_admin ? 'Typed in by an admin' : 'From the member'} · {fmtWhen(r.address_at)}
+                                                    </div>
+                                                </>
+                                            ) : r.purged_at
+                                                ? <span className="text-[#AAAAAA]">Address deleted {fmtWhen(r.purged_at)}</span>
+                                                : <span className="text-[#AAAAAA]">No address yet</span>}
+                                            {r.status === 'posted' || r.status === 'delivered' ? (
+                                                <div className="mt-2 text-[12px] text-[#555555]">
+                                                    {[r.carrier, r.tracking].filter(Boolean).join(' · ') || 'Posted'} · {fmtWhen(r.posted_at)}
+                                                    {r.delivered_at ? ` · delivered ${fmtWhen(r.delivered_at)}` : ''}
+                                                </div>
+                                            ) : null}
+                                            {r.note && <div className="mt-2 text-[11.5px] text-[#888888]">Note: {r.note}</div>}
+                                        </div>
+                                        <div className="flex flex-col items-end gap-2 shrink-0">
+                                            {r.withdrawn ? <Pill color="#9CA3AF">Win withdrawn</Pill> : <Pill color={st.color}>{st.label}</Pill>}
+                                            <div className="flex flex-wrap justify-end gap-2">
+                                                {r.address && <button className={btnQuiet} onClick={() => copy(addrLines(r.address).join('\n'), 'Address')}><Copy size={13} /></button>}
+                                                {!r.withdrawn && ['owed', 'address_in'].includes(r.status) && (
+                                                    <button className={btnQuiet} onClick={() => setEdit({ row: r, addr: { ...BLANK_ADDR, ...(r.address ?? {}), line2: r.address?.line2 ?? '', phone: r.address?.phone ?? '' } })}>
+                                                        {r.address ? 'Edit address' : 'Type address'}
+                                                    </button>
+                                                )}
+                                                {!r.withdrawn && r.status === 'address_in' && (
+                                                    <button className={btnGold} onClick={() => setPosting({ row: r, carrier: '', tracking: '', note: r.note ?? '' })}><Truck size={13} /> Mark posted</button>
+                                                )}
+                                                {r.status === 'posted' && <button className={btnQuiet} onClick={() => setAsk({ kind: 'delivered', row: r })}><Check size={13} /> Delivered</button>}
+                                                {['owed', 'address_in'].includes(r.status) && <button className={btnQuiet} onClick={() => setAsk({ kind: 'not_needed', row: r })}>Not posted</button>}
+                                                {['posted', 'delivered', 'not_needed'].includes(r.status) && <button className={btnQuiet} onClick={() => setAsk({ kind: 'open', row: r })}><Undo2 size={13} /> Reopen</button>}
+                                            </div>
+                                        </div>
+                                    </div>
+
+                                    {editing && (
+                                        <div className="mt-4 grid grid-cols-2 gap-3 max-w-2xl">
+                                            {[['name', 'Full name', 100], ['line1', 'Address line 1', 100], ['line2', 'Address line 2 (optional)', 100], ['city', 'Town or city', 60], ['postcode', 'Postcode (UK)', 10], ['phone', 'Phone (optional)', 24]].map(([k, ph, max]) => (
+                                                <input key={k} className={input} maxLength={max} placeholder={ph} value={edit.addr[k]}
+                                                    onChange={e => setEdit(x => ({ ...x, addr: { ...x.addr, [k]: e.target.value } }))} />
+                                            ))}
+                                            <div className="col-span-2 flex gap-2">
+                                                <button className={btnGold} onClick={saveAddress}><Save size={13} /> Save address</button>
+                                                <button className={btnQuiet} onClick={() => setEdit(null)}><X size={13} /> Cancel</button>
+                                            </div>
+                                        </div>
+                                    )}
+                                    {post && (
+                                        <div className="mt-4 grid grid-cols-3 gap-3 max-w-2xl">
+                                            <input className={input} maxLength={40} placeholder="Carrier · e.g. Royal Mail" value={posting.carrier} onChange={e => setPosting(x => ({ ...x, carrier: e.target.value }))} />
+                                            <input className={input} maxLength={80} placeholder="Tracking number (optional)" value={posting.tracking} onChange={e => setPosting(x => ({ ...x, tracking: e.target.value }))} />
+                                            <input className={input} maxLength={300} placeholder="Team note (optional)" value={posting.note} onChange={e => setPosting(x => ({ ...x, note: e.target.value }))} />
+                                            <div className="col-span-3 flex items-center gap-2">
+                                                <button className={btnGold} onClick={() => mark(r, 'posted', posting)}><Truck size={13} /> Mark posted</button>
+                                                <button className={btnQuiet} onClick={() => setPosting(null)}><X size={13} /> Cancel</button>
+                                                <span className="text-[11px] text-[#999999]">The winner sees the carrier and tracking in the app.</span>
+                                            </div>
+                                        </div>
+                                    )}
+                                </div>
+                            );
+                        })}
+                    </div>
+                )}
+            </Section>
+
+            <Confirm open={ask?.kind === 'not_needed'} title={`Don’t post ${ask?.row?.prize ?? ''}?`}
+                body="For a prize handed over in person, sent as a code, or declined. The app stops asking for an address and says the team is sorting it out directly."
+                confirmLabel="Not posted" onCancel={() => setAsk(null)} onConfirm={() => mark(ask.row, 'not_needed')} />
+            <Confirm open={ask?.kind === 'delivered'} title={`Mark ${ask?.row?.prize ?? ''} delivered?`}
+                body="The app shows it as delivered and the card goes away."
+                confirmLabel="Delivered" onCancel={() => setAsk(null)} onConfirm={() => mark(ask.row, 'delivered')} />
+            <Confirm open={ask?.kind === 'open'} danger title="Reopen this delivery?"
+                body="It goes back to waiting: posted and delivered dates, carrier and tracking are cleared. The address and the note stay."
+                confirmLabel="Reopen" onCancel={() => setAsk(null)} onConfirm={() => mark(ask.row, 'open')} />
         </>
     );
 }

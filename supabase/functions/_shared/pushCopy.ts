@@ -89,7 +89,10 @@ export type NotificationType =
   | 'series_moment'
   // A new trophy or metal (award_honours overnight → series_dispatch_pushes,
   // 08:00–21:00 the member's time): every metal since the last push.
-  | 'series_trophy';
+  | 'series_trophy'
+  // A won prize that goes in the post (series_dispatch_prize_pushes,
+  // 20261130170000): add your address. One reminder 3 days later.
+  | 'series_prize';
 
 /** One push, ready for deliverVisiblePush (which adds the per-device `to`). */
 export interface PushMessage {
@@ -160,6 +163,20 @@ export function seriesTrophyItems(raw: unknown): TrophyItem[] {
     const count = Math.max(0, Math.round(Number(x?.count ?? 0)) || 0);
     const detail = x?.detail && typeof x.detail === 'object' ? x.detail as Record<string, unknown> : {};
     return [{ kind, tier, count, detail, round: typeof x?.round === 'string' ? x.round : undefined }];
+  });
+}
+
+// ── Series prizes in the post (series_prize) ────────────────────────────────
+
+/** A prize name the admin hasn't really given yet ("TBC", "To be announced"): say "a prize". */
+const UNNAMED_PRIZE = /\b(to be announced|tba|tbc)\b/i;
+
+/** The payload's prize names, placeholders dropped to null. */
+export function seriesPrizeNames(raw: unknown): (string | null)[] {
+  if (!Array.isArray(raw)) return [];
+  return raw.map((x) => {
+    const name = typeof x?.prize === 'string' ? x.prize.trim() : '';
+    return name && !UNNAMED_PRIZE.test(name) ? name : null;
   });
 }
 
@@ -960,6 +977,37 @@ export function buildMessage(
           ...base,
           title: tPush(lang, 'seriesTrophy.titleMany', { n: plain(lang, items.length) }),
           body: tPush(lang, 'seriesTrophy.bodyMany', { list, series }),
+        };
+      }
+      case 'series_prize': {
+        // series_dispatch_prize_pushes: a win that goes in the post and has
+        // no address yet. Opens the address form. A placeholder name ("TBC")
+        // is never said out loud.
+        const names = seriesPrizeNames(payload.items);
+        const series = String(payload.series ?? '').trim() || tPush(lang, 'seriesRival.series');
+        const reminder = payload.reminder === true;
+        const base = {
+          data: { type, route: '/series-prize' },
+          sound: 'default' as const, channelId: 'powr_default_v2', priority: 'high' as const,
+        };
+        const n = Math.max(1, names.length);
+        if (n > 1) {
+          return reminder
+            ? { ...base, title: tPush(lang, 'seriesPrize.reminderTitle'), body: tPush(lang, 'seriesPrize.reminderBodyMany', { n: plain(lang, n) }) }
+            : { ...base, title: tPush(lang, 'seriesPrize.titleMany', { n: plain(lang, n) }), body: tPush(lang, 'seriesPrize.bodyMany') };
+        }
+        const prize = names[0];
+        if (reminder) {
+          return {
+            ...base,
+            title: tPush(lang, 'seriesPrize.reminderTitle'),
+            body: prize ? tPush(lang, 'seriesPrize.reminderBody', { prize }) : tPush(lang, 'seriesPrize.reminderBodyNoName', { series }),
+          };
+        }
+        return {
+          ...base,
+          title: prize ? tPush(lang, 'seriesPrize.title', { prize }) : tPush(lang, 'seriesPrize.titleNoName'),
+          body: tPush(lang, 'seriesPrize.body'),
         };
       }
       case 'event_rank_daily': {

@@ -362,6 +362,17 @@ const push: Catalog = {
       sessions_other: "{{n}} séances de muscu",
     },
   },
+  seriesPrize: {
+    title: "Tu as gagné {{prize}}",
+    titleNoName: "Tu as gagné un prix",
+    titleMany: "Tu as gagné {{n}} prix",
+    body: "Ajoute ton adresse dans POWR pour qu’on te l’envoie.",
+    bodyMany: "Ajoute ton adresse dans POWR pour qu’on te les envoie.",
+    reminderTitle: "On te l’envoie où ?",
+    reminderBody: "{{prize}} t’attend. Ajoute ton adresse dans POWR pour qu’on te l’envoie.",
+    reminderBodyNoName: "Ton prix du classement {{series}} t’attend. Ajoute ton adresse dans POWR pour qu’on te l’envoie.",
+    reminderBodyMany: "Tes {{n}} prix t’attendent. Ajoute ton adresse dans POWR pour qu’on te les envoie.",
+  },
   eventGateReminder: {
     titleSignups_one: "{{event}} : plus que {{remaining}} inscription 🎟️",
     titleSignups_other: "{{event}} : plus que {{remaining}} inscriptions 🎟️",

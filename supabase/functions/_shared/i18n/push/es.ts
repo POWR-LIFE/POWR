@@ -361,6 +361,17 @@ const push: Catalog = {
       sessions_other: "{{n}} sesiones de fuerza",
     },
   },
+  seriesPrize: {
+    title: "Has ganado {{prize}}",
+    titleNoName: "Has ganado un premio",
+    titleMany: "Has ganado {{n}} premios",
+    body: "Añade tu dirección en POWR para que te lo enviemos.",
+    bodyMany: "Añade tu dirección en POWR para que te los enviemos.",
+    reminderTitle: "¿Dónde te lo enviamos?",
+    reminderBody: "{{prize}} te está esperando. Añade tu dirección en POWR para que te lo enviemos.",
+    reminderBodyNoName: "Tu premio de la {{series}} te está esperando. Añade tu dirección en POWR para que te lo enviemos.",
+    reminderBodyMany: "Tus {{n}} premios te están esperando. Añade tu dirección en POWR para que te los enviemos.",
+  },
   eventGateReminder: {
     titleSignups_one: "{{event}}: te falta {{remaining}} registro 🎟️",
     titleSignups_other: "{{event}}: te faltan {{remaining}} registros 🎟️",

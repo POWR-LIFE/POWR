@@ -67,6 +67,7 @@ function categoryFor(type: NotificationType): 'social' | 'rewards' | 'activity' 
       return 'social';
     // A trophy is a win, not a nudge: it sits with the level-ups.
     case 'series_trophy':
+    case 'series_prize':
       return 'rewards';
     case 'reward_unlocked':
     case 'points_milestone':
@@ -270,6 +271,9 @@ async function processOne(
     : type === 'series_passed' ? 'series_updates'
     : type === 'series_moment' ? 'series_updates'
     : type === 'series_trophy' ? 'series_updates'
+    // A prize you won that needs your address: not a Series update to mute.
+    // Admin kill-switch only (20261130170000), like affiliate_milestone.
+    : type === 'series_prize' ? null
     : type === 'event_rank_daily' ? null
     : type === 'event_gate_reminder' ? null
     // Registrant one-offs: same reasoning as the pulses above.
