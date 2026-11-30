@@ -41,6 +41,7 @@ import {
     TEXT_3,
 } from './SeriesLane';
 import { DuelResults, GoldenPMark, GoldenPSheet, TodayReadouts } from './SeriesDaily';
+import { PrizeDeliveryCard } from './PrizeDeliveryCard';
 import { NAMED, PrizeDetailSheet, type PrizeKey, PrizesSheet, prizeSetFrom, SAMPLE_PRIZES, type PrizeState, WaysToWin, WinnersCard } from './SeriesPrizes';
 import { liveMomentCards, MomentStrip, sampleMomentCards, SERIES_BAR_H, SeriesCard } from './SeriesRound';
 import { hexA, LOCKUP_LINES, type LockupLine, SEASON_ORDER, SEASONS, seasonDev, useSeason, useSeasonCard } from './season';
@@ -607,6 +608,9 @@ export function SeriesHome({
                 contentContainerStyle={{ paddingTop: (cardH || 290) + 16, paddingBottom: bottomInset + 28, gap: 10 }}
                 showsVerticalScrollIndicator={false}
             >
+                {/* A prize you won that goes in the post: add your address, then
+                    follow it to your door (20261130170000). Real data only. */}
+                {!sample && <PrizeDeliveryCard />}
                 {running ? (
                     <>
                         {evTop && eventCard}

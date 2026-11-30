@@ -385,6 +385,18 @@ const push: Catalog = {
       sessions_other: "{{n}} strength sessions",
     },
   },
+  // series_prize: a won prize that goes in the post, and no address yet.
+  seriesPrize: {
+    title: "You won {{prize}}",
+    titleNoName: "You won a prize",
+    titleMany: "You won {{n}} prizes",
+    body: "Add your delivery address in POWR so we can post it to you.",
+    bodyMany: "Add your delivery address in POWR so we can post them to you.",
+    reminderTitle: "Where should we send it?",
+    reminderBody: "{{prize}} is waiting for you. Add your address in POWR so we can post it.",
+    reminderBodyNoName: "Your prize from the {{series}} is waiting. Add your address in POWR so we can post it.",
+    reminderBodyMany: "Your {{n}} prizes are waiting. Add your address in POWR so we can post them.",
+  },
   eventGateReminder: {
     titleSignups_one: "{{event}}: {{remaining}} more signup to go 🎟️",
     titleSignups_other: "{{event}}: {{remaining}} more signups to go 🎟️",
