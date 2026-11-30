@@ -30,6 +30,7 @@ import {
     youOf,
 } from '@/lib/dev/seriesPrototype';
 import i18n from '@/lib/i18n';
+import { topPct } from '@/lib/seriesFinalCard';
 import type { RecapLine, useSeriesSim } from './useSeriesSim';
 
 type IconName = ComponentProps<typeof Ionicons>['name'];
@@ -375,7 +376,7 @@ export function fromLive(b: SeriesBoard, name = 'Series', blind = false): Series
             ...(gymOpen ? {} : { gym: gymLock(tabs, !!g) }),
         },
         finish: phase === 'between'
-            ? { rank: me.rank, total: b.total, pct: Math.max(1, Math.round((me.rank / Math.max(1, b.total)) * 100)), climb: null, inDraw: me.days.length >= r.draw_days }
+            ? { rank: me.rank, total: b.total, pct: topPct(me.rank, b.total), climb: null, inDraw: me.days.length >= r.draw_days }
             : null,
         next,
         eventNight: false,

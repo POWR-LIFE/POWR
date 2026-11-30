@@ -802,7 +802,10 @@
     "starts": "{{round}} empieza el {{date}}. Entrada gratis. Toca, descarga POWR y vente conmigo.",
     "onNow": "{{round}} está en marcha. Entrada gratis. Toca, descarga POWR y vente conmigo.",
     "standing": "N.º {{rank}} en {{city}} · {{season}}",
-    "standingBoard": "N.º {{rank}} · {{season}}"
+    "standingBoard": "N.º {{rank}} · {{season}}",
+    "final": "Terminé #{{rank}} · {{round}} · {{season}}",
+    "finalKing": "Coronado King · {{round}} · {{season}}",
+    "done": "La {{season}} ha terminado. Toca para descargar POWR."
   },
   "shareScreen": {
     "title": "Compartir la Serie",
@@ -908,5 +911,63 @@
     "eachUp": "≈{{n}} posiciones cada una",
     "themPerDay": "{{name}} +{{n}} al día",
     "next": "Siguiente"
+  },
+  "finalCard": {
+    "finalPosition": "Posición final",
+    "points": "Puntos",
+    "activity": "Actividad",
+    "trophies": "Trofeos · {{earned}}/{{total}}",
+    "crowned": "Coronado King",
+    "kingLine": "1.º de {{total}} · {{points}} pts",
+    "prize": "Premio · {{prize}}",
+    "prizeFrom": "Premio · {{prize}} de {{sponsor}}",
+    "winner": "Ganador",
+    "rankPts": "#{{rank}} · {{points}} pts",
+    "placeLine": "{{ord}} puesto",
+    "drawTitle": "Every Move Counts",
+    "drawLine": "Sorteado entre todos los del sorteo",
+    "cityTitle": "Mejor ciudad",
+    "next": "{{round}} · desde el {{date}}",
+    "pack": "La manada va\na por la corona.",
+    "tile": {
+      "gym": "Gimnasio",
+      "run": "Correr",
+      "walk": "Caminar",
+      "ride": "Bici",
+      "other": "Entrenos"
+    },
+    "unit": {
+      "gym_one": "sesión",
+      "gym_other": "sesiones",
+      "run_one": "carrera",
+      "run_other": "carreras",
+      "walk_one": "día",
+      "walk_other": "días",
+      "ride_one": "salida",
+      "ride_other": "salidas",
+      "other_one": "sesión",
+      "other_other": "sesiones"
+    },
+    "steps": "{{n}} pasos",
+    "stat": {
+      "days": "días activos",
+      "top": "Top {{n}}%",
+      "topOf": "de {{n}}",
+      "trophies_one": "trofeo",
+      "trophies_other": "trofeos",
+      "gym_one": "sesión de gimnasio",
+      "gym_other": "sesiones de gimnasio",
+      "run": "corridos",
+      "points": "pts Series"
+    },
+    "a11y": "{{round}}, final. {{line}}"
+  },
+  "podium": {
+    "titleLight": "Podio",
+    "titleBold": "final",
+    "raced": "{{span}} · {{n}} en carrera",
+    "more": "{{n}} más",
+    "share": "Compartir mi resultado",
+    "a11y": "{{place}}, {{name}}, {{points}} puntos"
   }
 }

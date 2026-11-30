@@ -53,6 +53,7 @@ import { type PathSide, SeriesPathSheet } from './SeriesPathSheet';
 import { type JoinRound, joinRoundOf, JoinRoundScreen, openSeriesJoin, roundDays } from './SeriesJoin';
 import { StartLine } from './StartLine';
 import { CityClash, CityPicker, Duels, GameTabs, GymCrown, LockedGame } from './SeriesTabs';
+import { SeriesPodium } from './SeriesPodium';
 import { fromLive, fromSim, type SeriesView } from './seriesView';
 import { useAlerts } from './useAlerts';
 import { useSeriesSim } from './useSeriesSim';
@@ -699,6 +700,20 @@ export function SeriesHome({
                             sealed board has no door at all once Home lets go of it
                             (ONE LDN, 2026-11-06, the week before Round 01). */}
                         {evTop && eventCard}
+                        {/* The round is over: the final board as a podium, where you
+                            finished and your final card (Elliot's design, 30 Nov 2026). */}
+                        {v.phase === 'between' && (
+                            <SeriesPodium
+                                v={v}
+                                you={you}
+                                avatarOf={(id) => live.board?.rows.find((r) => r.user_id === id)?.avatar_url ?? null}
+                                onShare={() => {
+                                    trackTap('series_finish_share');
+                                    // The sample board has no final card behind it: DEV shows the sample one.
+                                    router.push({ pathname: '/share-series', params: v.live ? cardRound : { ...cardRound, final: 'position' } });
+                                }}
+                            />
+                        )}
                         {v.live && extras.results && <WinnersCard results={extras.results} />}
                         {v.finish && !v.live && (
                             <Pressable
