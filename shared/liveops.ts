@@ -80,6 +80,9 @@ export interface BoardRow {
    *  after this visit closed: the high-accuracy stream is still escalated with
    *  nothing to check in to. Null when not seen. Optional, same migration. */
   approach_live_age_s?: number | null;
+  /** Checked in while the venue's listed opening hours say closed (an
+   *  `outside_hours` visit event). Optional: arrives only from 20261201090000. */
+  outside_hours?: boolean;
 }
 
 export interface RawEvent {
@@ -239,6 +242,7 @@ export type AlertKey =
   | 'push_never_drew'
   | 'wake_path_missing'
   | 'approach_stuck'
+  | 'outside_hours'
   | 'ota_behind';
 
 export interface Alert {
@@ -259,7 +263,7 @@ export type AlertInput =
   Pick<BoardRow, 'started_at' | 'ended_at' | 'claimed_at' | 'upgraded_at' | 'last_proven_at' | 'last_confirmed_at'>
   & Partial<Pick<BoardRow,
       'dwell_minutes' | 'upgrade_minutes' | 'unanswered_nudge_streak' | 'undrawn_push_count'
-      | 'wake_path_missing' | 'approach_live_age_s'>>;
+      | 'wake_path_missing' | 'approach_live_age_s' | 'outside_hours'>>;
 
 /** ` (threshold 30m)`, or nothing at all when the RPC did not send one. */
 function thresholdClause(minutes: number | null | undefined): string {
@@ -357,6 +361,21 @@ export function visitAlerts(row: AlertInput, now: number = Date.now()): Alert[] 
       key: 'approach_stuck',
       label: 'APPROACH STUCK',
       detail: `high-accuracy stream on ${formatDuration(row.approach_live_age_s)}, visit closed`,
+      severity: 'warn',
+    });
+  }
+
+  // The phone was at the pin while the venue's listing says it was shut. Field
+  // 2026-11-26 → 12-01, Newbury: one member paid for 22 visits, nights and
+  // weekends, at a studio open Tue/Wed/Fri 08:00–15:00. Open or closed alike:
+  // the pattern across visits is the signal, and a closed visit is part of it.
+  // 'warn', not 'bad' — imported hours are wrong often enough that one hit
+  // proves nothing on its own.
+  if (row.outside_hours) {
+    alerts.push({
+      key: 'outside_hours',
+      label: 'OUTSIDE HOURS',
+      detail: 'checked in while the venue lists itself as closed',
       severity: 'warn',
     });
   }
