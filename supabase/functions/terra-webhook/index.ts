@@ -11,6 +11,7 @@
 import { createClient } from '@supabase/supabase-js';
 import { verifyTerraSignature } from '../_shared/terraSignature.ts';
 import { isTerraPaused } from '../_shared/terraPause.ts';
+import { terraResourcesFor } from '../_shared/terraResources.ts';
 import { profileAfterDeauth } from '../_shared/terraDeauth.ts';
 import { DATA_TYPES, extractDeviceFreshness, freshnessPatch } from '../_shared/deviceFreshness.ts';
 import { handleActivity, handleDaily, handleSleep, resolveUserId } from '../_shared/wearableIngest.ts';
@@ -48,7 +49,7 @@ const WEARABLE_KEYS = new Set([
 const BACKFILL_DAYS = 7;
 const BACKFILL_RESOURCES = ['sleep', 'activity', 'daily'];
 
-async function requestBackfill(terraUserId: string): Promise<void> {
+async function requestBackfill(terraUserId: string, provider: string): Promise<void> {
   const devId = Deno.env.get('TERRA_DEV_ID');
   const apiKey = Deno.env.get('TERRA_API_KEY');
   if (!devId || !apiKey) return;
@@ -57,7 +58,7 @@ async function requestBackfill(terraUserId: string): Promise<void> {
   const start = isoDate(new Date(Date.now() - BACKFILL_DAYS * 24 * 60 * 60 * 1000));
   const end = isoDate(new Date(Date.now() + 24 * 60 * 60 * 1000));
 
-  for (const r of BACKFILL_RESOURCES) {
+  for (const r of terraResourcesFor(provider, BACKFILL_RESOURCES)) {
     try {
       const url = `https://api.tryterra.co/v2/${r}?user_id=${encodeURIComponent(terraUserId)}`
         + `&start_date=${start}&end_date=${end}&to_webhook=true`;
@@ -100,7 +101,7 @@ async function handleAuth(supabase, payload): Promise<void> {
     if (k !== key && WEARABLE_KEYS.has(k)) delete conns[k];
   }
   conns[key] = { connected_at: new Date().toISOString(), terra_user_id: terraUserId };
-  void requestBackfill(terraUserId);
+  void requestBackfill(terraUserId, provider);
   await supabase.from('profiles').update({
     health_provider_connections: conns,
     active_health_provider: key,

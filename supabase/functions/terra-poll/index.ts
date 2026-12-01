@@ -26,6 +26,7 @@
 // `vault.update_secret` rotates the gate with no deploy and no 403 window.
 import { createClient } from '@supabase/supabase-js';
 import { isTerraPaused } from '../_shared/terraPause.ts';
+import { terraResourcesFor } from '../_shared/terraResources.ts';
 
 const DEV_ID = Deno.env.get('TERRA_DEV_ID')!;
 const API_KEY = Deno.env.get('TERRA_API_KEY')!;
@@ -122,9 +123,9 @@ Deno.serve(async (req) => {
     if (isStale) staleCount++;
     // A backfill run asks for everything regardless of freshness — the point is
     // re-delivery of history, not detecting a quiet connection.
-    const resources = (isStale || backfillDays > 0)
+    const resources = terraResourcesFor(conn.provider, (isStale || backfillDays > 0)
       ? [...STALE_RESOURCES, ...ALWAYS_RESOURCES]
-      : ALWAYS_RESOURCES;
+      : ALWAYS_RESOURCES);
     for (const r of resources) {
       const url = `https://api.tryterra.co/v2/${r}?user_id=${encodeURIComponent(conn.terra_user_id)}`
         + `&start_date=${start}&end_date=${end}&to_webhook=true`;
