@@ -204,6 +204,18 @@ describe('stuck heuristics', () => {
       .not.toContain('approach_stuck');
   });
 
+  it('badges a check-in made while the venue lists itself as closed (2026-12-01)', () => {
+    const alert = visitAlerts(boardRow({ outside_hours: true }), NOW).find(a => a.key === 'outside_hours');
+    expect(alert?.label).toBe('OUTSIDE HOURS');
+    expect(alert?.severity).toBe('warn');
+    // Closed visits keep it: the repeat pattern is the signal.
+    expect(visitAlerts(boardRow({ outside_hours: true, ended_at: ago(1) }), NOW).map(a => a.key))
+      .toContain('outside_hours');
+    expect(visitAlerts(boardRow({ outside_hours: false }), NOW).map(a => a.key)).not.toContain('outside_hours');
+    // An RPC that predates the field drops the badge.
+    expect(visitAlerts(boardRow(), NOW).map(a => a.key)).not.toContain('outside_hours');
+  });
+
   it('badges accepted-but-never-drawn pushes', () => {
     const alerts = visitAlerts(boardRow({ undrawn_push_count: 2 }), NOW);
     const alert = alerts.find(a => a.key === 'push_never_drew');
