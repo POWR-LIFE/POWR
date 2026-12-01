@@ -401,7 +401,7 @@ begin
         and g.detail ? 'approach_age_s'
     ) appr on true
     -- Checked in while the venue's listed hours say closed
-    -- (20261201090000). The event is written at check-in by trigger.
+    -- (20261201155606). The event is written at check-in by trigger.
     left join lateral (
       select true as hit
       from public.gym_visit_events o

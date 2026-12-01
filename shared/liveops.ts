@@ -81,7 +81,7 @@ export interface BoardRow {
    *  nothing to check in to. Null when not seen. Optional, same migration. */
   approach_live_age_s?: number | null;
   /** Checked in while the venue's listed opening hours say closed (an
-   *  `outside_hours` visit event). Optional: arrives only from 20261201090000. */
+   *  `outside_hours` visit event). Optional: arrives only from 20261201155606. */
   outside_hours?: boolean;
 }
 
