@@ -15,7 +15,7 @@ import { useTranslation } from 'react-i18next';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { captureRef } from 'react-native-view-shot';
 
-import { useSeason } from '@/components/series/season';
+import { seasonDefOf, useSeason } from '@/components/series/season';
 import { FINAL_CARD_RATIO, SeriesFinalCard } from '@/components/share/SeriesFinalCard';
 import { SeriesShareCard } from '@/components/share/SeriesShareCard';
 import { SeriesStandingCard, STANDING_CARD_RATIO } from '@/components/share/SeriesStandingCard';
@@ -207,6 +207,10 @@ export default function ShareSeriesScreen() {
     next: { name: 'Round 02', date: seriesDate('2026-12-15T00:00:00Z') },
   } : null;
   const finalCard = fin ?? sampleFinal;
+  // A round's final card wears its own season: Autumn's Round 01 stays Autumn
+  // once the app has moved on to Winter (20261202120000).
+  const endedSeason = ended?.round.season ?? null;
+  const finalDef = endedSeason && endedSeason.look !== def.key ? seasonDefOf(endedSeason, ended?.round.name) : def;
 
   // On the board of a round that's on: the standing card.
   const mine = !finalCard && board?.me && board.state === 'running' ? board : null;
@@ -388,7 +392,7 @@ export default function ShareSeriesScreen() {
           <SeriesFinalCard
             ref={cardRef}
             testID="series-final-card"
-            def={def}
+            def={finalDef}
             {...finalCard}
             width={previewWidth}
             onReady={() => { readyRef.current = true; }}

@@ -36,12 +36,19 @@ import {
 const FN_BASE = `${import.meta.env.EXPO_PUBLIC_SUPABASE_URL}/functions/v1/series-screen`;
 const POLL_MS = 60_000;
 const SCENE_MS = 11_000;
+// The POWR P (components/series/pCrowd.ts), drawn in the season's mark colour.
+const P_LEG = 'M251.65 0.00 L505.45 0.00 A78.00 78.00 0 0 0 465.67 41.58 L283.61 490.33 A65.25 65.25 0 0 1 223.14 531.05 L0.00 531.05 L201.84 33.54 A53.75 53.75 0 0 1 251.65 0.00 Z';
+const P_BOWL = 'M556.68 0.00 L719.59 0.00 A41.00 41.00 0 0 1 757.59 56.41 L644.27 335.71 A68.25 68.25 0 0 1 581.03 378.30 L361.61 378.30 L499.46 38.54 A61.75 61.75 0 0 1 556.68 0.00 Z';
+// The join QR on each season's ground.
+const QR = { autumn: { bg: '#F1E8DC', fg: '#111214' }, winter: { bg: '#EEF4F5', fg: '#051015' } };
 const FONT_HREF = 'https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@100..125,300..800&display=swap';
 
 export default function SeriesScreen() {
     const [params] = useSearchParams();
     const token = params.get('k') ?? '';
     const preview = params.get('preview') === 'sample' ? 'sample' : null;
+    // ?preview=sample&look=winter: the sample in the Winter Series' colours.
+    const previewWinter = preview && params.get('look') === 'winter';
 
     const [data, setData] = useState(null);
     const [invalid, setInvalid] = useState(false);
@@ -58,7 +65,11 @@ export default function SeriesScreen() {
     }, []);
 
     useEffect(() => {
-        if (preview) { setData(sampleSeriesScreen(Date.now())); return undefined; }
+        if (preview) {
+            const sample = sampleSeriesScreen(Date.now());
+            setData(previewWinter ? { ...sample, season: { ...sample.season, slug: 'winter-27', name: 'Winter Series', look: 'winter', number: 2, code: 'AW26' } } : sample);
+            return undefined;
+        }
         if (!token) return undefined;
         let alive = true;
         const tick = async () => {
@@ -74,7 +85,7 @@ export default function SeriesScreen() {
         tick();
         const id = setInterval(tick, POLL_MS);
         return () => { alive = false; clearInterval(id); };
-    }, [token, preview]);
+    }, [token, preview, previewWinter]);
 
     useEffect(() => {
         const id = setInterval(() => setNow(Date.now()), 1000);
@@ -92,7 +103,7 @@ export default function SeriesScreen() {
     if (!data) return <Shell><CenterNote big="POWR" small="Connecting…" pulse /></Shell>;
 
     return (
-        <Shell>
+        <Shell look={data.season?.look}>
             <Stage data={data} now={now} />
             {preview && (
                 <div className="ss-badge">Preview — sample data</div>
@@ -236,7 +247,10 @@ function Stage({ data, now }) {
         <main className="stage">
             <Scenes scenes={scenes} top={
                 <div className="top">
-                    <img src="/series-screen/p-mark.png" alt="POWR" />
+                    <svg className="pmark" viewBox="0 0 760.59 531.05" role="img" aria-label="POWR">
+                        <path d={P_LEG} />
+                        <path d={P_BOWL} />
+                    </svg>
                     <span className="sep" aria-hidden="true" />
                     <span className="season"><b>{season?.name ?? 'POWR Series'}</b>{season ? <>&nbsp;&nbsp;{seriesNumber(season.number)}</> : null}{city ? <>&nbsp;&nbsp;·&nbsp;&nbsp;{city}</> : null}</span>
                 </div>
@@ -262,8 +276,8 @@ function Stage({ data, now }) {
                         <QRCodeSVG
                             value={data.join_url || 'https://powr.life/series'}
                             level="M"
-                            bgColor="#F1E8DC"
-                            fgColor="#111214"
+                            bgColor={QR[season?.look] ? QR[season.look].bg : QR.autumn.bg}
+                            fgColor={QR[season?.look] ? QR[season.look].fg : QR.autumn.fg}
                             marginSize={0}
                             className="qr"
                             title="QR code linking to POWR"
@@ -423,9 +437,9 @@ function CenterNote({ big, small, pulse }) {
     );
 }
 
-function Shell({ children }) {
+function Shell({ look, children }) {
     return (
-        <div className="ss">
+        <div className={`ss${look === 'winter' ? ' ss-winter' : ''}`}>
             <style>{CSS}</style>
             {children}
         </div>
@@ -440,12 +454,20 @@ const CSS = `
 .ss{
   --bg:#111214; --bg-2:#17191C; --line:#2A2D32;
   --ink:#F1E8DC; --muted:#9A9389; --dim:#5F5A53;
-  --champagne:#D8BE86; --qr-bg:#F1E8DC;
+  --champagne:#D8BE86; --qr-bg:#F1E8DC; --acc-rgb:216,190,134; --mark:#F1E8DC;
   --display:'Archivo', 'Helvetica Neue', Arial, sans-serif;
   --u: min(1vw, 1.778vh);
   --dur: ${SCENE_MS}ms;
   position:fixed; inset:0; overflow:hidden; background:var(--bg); color:var(--ink); font-family:var(--display);
   cursor:default; color-scheme:dark; -webkit-font-smoothing:antialiased; user-select:none;
+}
+/* The Winter Series (v2 slides, 2 Dec 2026): ice blue for the champagne,
+   frost white ink, a deep blue fade with its light at the top centre. */
+.ss.ss-winter{
+  --bg:#051015; --bg-2:#0E2630; --line:#34525A;
+  --ink:#EEF4F5; --muted:#849EA4; --dim:#587780;
+  --champagne:#A0D2DE; --qr-bg:#EEF4F5; --acc-rgb:160,210,222; --mark:#A0D2DE;
+  background:radial-gradient(ellipse 70% 55% at 50% 0%, rgba(40,88,104,.95), rgba(40,88,104,0) 70%), linear-gradient(180deg, #12303A, #051015);
 }
 .ss *{box-sizing:border-box}
 body.ss-idle .ss{cursor:none}
@@ -454,7 +476,7 @@ body.ss-idle .ss{cursor:none}
 /* ---------- Scenes ---------- */
 .ss .scenes{position:relative; min-width:0; min-height:0; padding:calc(var(--u)*4) calc(var(--u)*4) calc(var(--u)*3) calc(var(--u)*2.5); display:flex; flex-direction:column}
 .ss .top{display:flex; align-items:center; gap:calc(var(--u)*1.6); font-size:calc(var(--u)*1); letter-spacing:.42em; text-transform:uppercase; font-weight:600; font-stretch:125%; color:var(--muted); min-width:0}
-.ss .top img{width:calc(var(--u)*3.4); height:auto}
+.ss .top .pmark{width:calc(var(--u)*3.4); height:calc(var(--u)*3.4 * 531.05 / 760.59); fill:var(--mark); flex:none}
 .ss .top .sep{width:1px; height:calc(var(--u)*2.4); background:var(--line); flex:none}
 .ss .top b{color:var(--champagne); font-weight:600}
 .ss .top .season{white-space:nowrap}
@@ -487,7 +509,7 @@ body.ss-idle .ss{cursor:none}
 .ss .ord sup{font-size:.36em; font-weight:500; letter-spacing:.02em; vertical-align:top; position:relative; top:.35em; margin-left:.08em}
 .ss .place .pn{font-size:calc(var(--u)*2.1); font-weight:600}
 .ss .place .pm{font-size:calc(var(--u)*1.2); color:var(--muted)}
-.ss .p1{padding-top:calc(var(--u)*3.2); border-color:var(--champagne); background:linear-gradient(180deg, rgba(216,190,134,.14), rgba(216,190,134,0) 70%), var(--bg-2)}
+.ss .p1{padding-top:calc(var(--u)*3.2); border-color:var(--champagne); background:linear-gradient(180deg, rgba(var(--acc-rgb),.14), rgba(var(--acc-rgb),0) 70%), var(--bg-2)}
 .ss .p1 .ord{color:var(--champagne); font-size:calc(var(--u)*5.8)}
 .ss .p2{padding-top:calc(var(--u)*2.2)} .ss .p2 .ord{color:#CFCBC4}
 .ss .p3 .ord{color:#C08F62}
@@ -512,7 +534,7 @@ body.ss-idle .ss{cursor:none}
 @keyframes ssRise{from{opacity:0; transform:scaleY(.6) translateY(calc(var(--u)*3))}to{opacity:1; transform:none}}
 @keyframes ssDeal{from{opacity:0; transform:translateY(calc(var(--u)*2))}to{opacity:1; transform:none}}
 @keyframes ssShine{0%{transform:translateX(-120%)}45%,100%{transform:translateX(120%)}}
-@keyframes ssPulse{0%,100%{box-shadow:0 0 0 0 rgba(216,190,134,.6)}60%{box-shadow:0 0 0 calc(var(--u)*.9) rgba(216,190,134,0)}}
+@keyframes ssPulse{0%,100%{box-shadow:0 0 0 0 rgba(var(--acc-rgb),.6)}60%{box-shadow:0 0 0 calc(var(--u)*.9) rgba(var(--acc-rgb),0)}}
 
 /* prizes scene fits a 16:9 frame */
 .ss .sp .copy{gap:calc(var(--u)*.6)}
@@ -535,7 +557,7 @@ body.ss-idle .ss{cursor:none}
 
 .ss .when-line{margin-top:calc(var(--u)*1.2); font-size:calc(var(--u)*1.15); color:var(--muted); display:flex; flex-wrap:wrap; gap:calc(var(--u)*.4) calc(var(--u)*.9)}
 .ss .when-line i{font-style:normal; color:var(--dim)}
-.ss .rv{white-space:nowrap; margin-top:calc(var(--u)*.6); align-self:flex-start; font-size:calc(var(--u)*.95); font-weight:600; letter-spacing:.06em; color:var(--champagne); border:1px solid rgba(216,190,134,.45); border-radius:999px; padding:calc(var(--u)*.35) calc(var(--u)*.9)}
+.ss .rv{white-space:nowrap; margin-top:calc(var(--u)*.6); align-self:flex-start; font-size:calc(var(--u)*.95); font-weight:600; letter-spacing:.06em; color:var(--champagne); border:1px solid rgba(var(--acc-rgb),.45); border-radius:999px; padding:calc(var(--u)*.35) calc(var(--u)*.9)}
 .ss .rv.on{background:var(--champagne); color:var(--bg); border-color:var(--champagne)}
 .ss .prize.sb{border-color:var(--champagne)}
 /* Chips share one line: each card's chip sits on its bottom edge, however
@@ -579,7 +601,7 @@ body.ss-idle .ss{cursor:none}
 .ss .fs:focus-visible,.ss .dot:focus-visible{outline:2px solid var(--champagne); outline-offset:3px}
 body.ss-idle .ss .fs{opacity:0}
 
-.ss .ss-badge{position:fixed; left:calc(16px + env(safe-area-inset-left,0px)); bottom:calc(16px + env(safe-area-inset-bottom,0px)); border:1px solid rgba(216,190,134,.5); border-radius:999px; padding:8px 14px; font:600 11px/1 var(--display); letter-spacing:.2em; text-transform:uppercase; color:var(--champagne); background:rgba(216,190,134,.08); z-index:5; pointer-events:none}
+.ss .ss-badge{position:fixed; left:calc(16px + env(safe-area-inset-left,0px)); bottom:calc(16px + env(safe-area-inset-bottom,0px)); border:1px solid rgba(var(--acc-rgb),.5); border-radius:999px; padding:8px 14px; font:600 11px/1 var(--display); letter-spacing:.2em; text-transform:uppercase; color:var(--champagne); background:rgba(var(--acc-rgb),.08); z-index:5; pointer-events:none}
 
 .ss .ss-center{height:100%; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:calc(var(--u)*1.2); text-align:center; padding:calc(var(--u)*4)}
 .ss .ss-center-big{font-size:calc(var(--u)*4); font-weight:300; letter-spacing:-.02em}

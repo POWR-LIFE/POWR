@@ -8,7 +8,7 @@ import {
     liveComing, liveNextMoment, payoffLine, type SeriesToday, seriesDrawChip, seriesNextMove, seriesRingBoosts, seriesSessionLine, type TodayMoment,
 } from '@/components/series/SeriesToday';
 import { joinRoundOf, roundDays } from '@/components/series/SeriesJoin';
-import { type SeriesBoard, seriesJoined, type SeriesMoment } from '@/lib/api/series';
+import { type SeriesBoard, type SeriesInviteBoard, seriesJoined, type SeriesMoment } from '@/lib/api/series';
 import { gapToday } from '@/components/series/todayMove';
 import type { Rival } from '@/lib/dev/seriesPrototype';
 
@@ -203,6 +203,23 @@ describe('before and between rounds', () => {
         expect(c).toMatchObject({ phase: 'between', finish: { rank: 304, total: 1550, inDraw: true }, winners: true });
         expect(c.next?.name).toBe('Round 02');
         expect(liveComing(board('running'), 'Autumn Series', P, false)).toBeNull();
+    });
+
+    it("between rounds, once the next round's invite race is open: its start line (another season's Round 01)", () => {
+        const W = { slug: 'winter-01', name: 'Round 01', starts_at: '2026-12-15T00:00:00Z', ends_at: '2027-01-01T00:00:00Z', draw_days: 10 };
+        const b = board('ended', { next: { slug: W.slug, name: W.name, starts_at: W.starts_at }, joined: true, join: W });
+        const inv = {
+            round: { slug: 'winter-01', name: 'Round 01', starts_at: W.starts_at }, open: true, opens_at: '2026-12-02T08:34:00Z',
+            rows: [], ranked: 0, start_line: 25,
+            crowd: { real: 25, pacers_at_gun: 1446, ramp_from: '2026-12-02T08:34:00Z', ramp_to: W.starts_at, base: 0.835 },
+            me: { rank: null, friends: 0, joining: 0, code: 'X', joined: true },
+        } as unknown as SeriesInviteBoard;
+        const c = liveComing(b, 'Winter Series', P, false, inv)!;
+        expect(c).toMatchObject({ phase: 'upcoming', roundName: 'Round 01', days: 17, need: 10, finish: null, invite: inv });
+        expect(c.next).toEqual({ name: 'Round 01', startsAt: Date.parse(W.starts_at) });
+        // Not open yet (or a different round's): still where you finished.
+        expect(liveComing(b, 'Winter Series', P, false, { ...inv, open: false })).toMatchObject({ phase: 'between', invite: null });
+        expect(liveComing(b, 'Winter Series', P, false, { ...inv, round: { ...inv.round, slug: 'other' } })).toMatchObject({ phase: 'between' });
     });
 
     it('asks for a city only when there are options and none is set', () => {

@@ -348,7 +348,8 @@ export function SeriesPathSheet({
     onSeen?: (section: PathSection) => void;
 }) {
     const { t } = useTranslation();
-    const { tint } = useSeason();
+    const { tint, def } = useSeason();
+    const cream = hexA(def.mark, 0.9);
     const look: SheetLook | undefined = tint
         ? { bg: mixHex(tint.ground, '#101010', 0.34), glow: mixHex(tint.ground, '#FFFFFF', 0.3), glowOpacity: 0.3, radius: 30, tall: true }
         : undefined;
@@ -484,7 +485,7 @@ export function SeriesPathSheet({
     const kick = (n: string, text: string) => (
         <View style={s.kickRow}>
             <Text style={s.kickNo}>{n}</Text>
-            <Text style={s.kicker} numberOfLines={1}>{text}</Text>
+            <Text style={[s.kicker, { color: cream }]} numberOfLines={1}>{text}</Text>
             <View style={s.kickRule} />
         </View>
     );
@@ -558,7 +559,7 @@ export function SeriesPathSheet({
                             <CountUp value={hero.n} style={[s.heroNum, { color: hero.tone }]} />
                         </View>
                     </View>
-                    <Text style={s.heroCaps}>{hero.caps}</Text>
+                    <Text style={[s.heroCaps, { color: cream }]}>{hero.caps}</Text>
                 </View>
 
                 {/* You and them on one bar. */}

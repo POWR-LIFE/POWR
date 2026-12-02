@@ -43,7 +43,7 @@ import { LeaguePreview } from '@/components/league/LeaguePreview';
 import { PodiumAvatarRing } from '@/components/league/PodiumAvatarRing';
 import { SegmentBar } from '@/components/league/SegmentBar';
 import { SeriesHome } from '@/components/series/SeriesHome';
-import { BUTTER, useSeason } from '@/components/series/season';
+import { useSeason } from '@/components/series/season';
 import { SERIES_PROTOTYPE } from '@/lib/dev/seriesPrototype';
 import { refreshSeriesEnabled, useSeriesEnabled } from '@/lib/api/series';
 import { ProBadge } from '@/components/ui/ProBadge';
@@ -297,7 +297,7 @@ export default function LeagueScreen() {
           {seriesHome && !openSlug && !!seriesSub && (
             <Text style={styles.titleSub} numberOfLines={1}>
               {seriesRest !== null
-                ? <><Text style={season.tint ? { color: BUTTER } : null}>{season.def.name}</Text>{seriesRest}</>
+                ? <><Text style={season.tint ? { color: season.def.mark } : null}>{season.def.name}</Text>{seriesRest}</>
                 : seriesSub}
             </Text>
           )}
