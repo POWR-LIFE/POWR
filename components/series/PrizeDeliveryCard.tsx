@@ -46,7 +46,10 @@ export function postedLine(p: Pick<MyPrize, 'carrier' | 'tracking' | 'posted_at'
  * address", then "address in", then "on its way" with the tracking. Shows only
  * when there is one; tapping a row opens the address form.
  */
-export function PrizeDeliveryCard() {
+export function PrizeDeliveryCard({ bare = false }: {
+    /** Just the rows, edge to edge in their parent: no label, no side margin (the Start Line). */
+    bare?: boolean;
+} = {}) {
     const { t } = useTranslation();
     const router = useRouter();
     const sc = useSeasonCard();
@@ -55,8 +58,8 @@ export function PrizeDeliveryCard() {
     if (!open.length) return null;
     return (
         <>
-            <SectionLabel text={open.length > 1 ? t('series:delivery.card.labelMany') : t('series:delivery.card.label')} />
-            <View style={[s.list, sc]}>
+            {!bare && <SectionLabel text={open.length > 1 ? t('series:delivery.card.labelMany') : t('series:delivery.card.label')} />}
+            <View style={[s.list, sc, bare && { marginHorizontal: 0 }]}>
                 {open.map((p, i) => {
                     const owed = p.status === 'owed';
                     const status = owed ? t('series:delivery.card.owed')

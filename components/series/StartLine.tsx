@@ -142,10 +142,18 @@ function Clock({ to, roundName, onZero }: { to: number; roundName: string; onZer
  * gold P (a heavy tap); it holds, swells and `onStarted` opens the board.
  */
 export function StartLine({
-    startsAt, roundName, invite, prize, onInvite, onRace, onStarted, onCity, dev, days, need, shift = 0, onJoin,
+    startsAt, roundName, invite, prize, onInvite, onRace, onStarted, onCity, dev, days, need, shift = 0, onJoin, last, notice,
 }: {
     startsAt: number;
     roundName: string;
+    /**
+     * Between rounds: the round that just ended, a link under the button that
+     * opens its podium and results (the League's podium until the next
+     * round's start line took over).
+     */
+    last?: { round: string; onPress: () => void };
+    /** Something of yours that must stay in view (a prize to post): above the numbers. */
+    notice?: React.ReactNode;
     /**
      * You haven't joined yet: the button is JOIN THE SERIES (it opens the join
      * sheet) and the numbers are the round's. Inviting comes once you're in.
@@ -223,6 +231,7 @@ export function StartLine({
                 </Text>
             </View>
 
+            {notice}
             {onJoin ? (
                 <>
                     <View style={s.stats}>
@@ -273,6 +282,19 @@ export function StartLine({
                 </>
             ) : (
                 <Text style={s.fine}>{t('series:start.fineBoard')}</Text>
+            )}
+            {last && (
+                <Pressable
+                    onPress={() => { void Haptics.selectionAsync(); last.onPress(); }}
+                    hitSlop={8}
+                    style={({ pressed }) => [s.city, pressed && { opacity: 0.6 }]}
+                    accessibilityRole="button"
+                    accessibilityLabel={t('series:start.lastRoundA11y', { round: last.round })}
+                >
+                    <Ionicons name="trophy-outline" size={12} color={GOLD} />
+                    <Text style={s.cityText}>{t('series:start.lastRound', { round: last.round })}</Text>
+                    <Ionicons name="chevron-forward" size={12} color={TEXT_2} />
+                </Pressable>
             )}
             {onCity && (
                 <Pressable onPress={onCity} hitSlop={8} style={({ pressed }) => [s.city, pressed && { opacity: 0.6 }]} accessibilityRole="button">

@@ -30,7 +30,11 @@
     "youreIn": "Tu participes au {{round}}",
     "racePlace": "Course aux invitations",
     "roundDays": "Jours de manche",
-    "drawDays": "Jours pour le Draw"
+    "drawDays": "Jours pour le Draw",
+    "lastRound": "Résultats du {{round}}",
+    "lastRoundA11y": "{{round}} : le podium final et les gagnants",
+    "lastRoundLight": "{{round}} : ",
+    "lastRoundBold": "résultats"
   },
   "invite": {
     "bringOne": "Invite des amis pour viser Squad Builder",
