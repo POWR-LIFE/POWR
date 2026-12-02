@@ -32,11 +32,12 @@ const REWARDS_FALLBACK = [
   { id: 'frank', brand: 'Frank', text: '20% off', pts: 200 },
 ];
 
-/* The Autumn Series as published (series_rounds, read 24 Nov 2026). Once both
-   rounds have run the card stops naming dates, so it can never show a past one. */
+/* The rounds as published (series_rounds, read 2 Dec 2026: 15–31 Dec is the
+   Winter Series' Round 01, not the Autumn Series' Round 02). Once they've all
+   run the card stops naming dates, so it can never show a past one. */
 const SERIES_ROUNDS = [
-  { name: 'Round 01', label: '15–30 Nov', start: Date.UTC(2026, 10, 15), end: Date.UTC(2026, 11, 1) },
-  { name: 'Round 02', label: '15–31 Dec', start: Date.UTC(2026, 11, 15), end: Date.UTC(2027, 0, 1) },
+  { season: 'Autumn Series', name: 'Round 01', label: '15–30 Nov', start: Date.UTC(2026, 10, 15), end: Date.UTC(2026, 11, 1) },
+  { season: 'Winter Series', name: 'Round 01', label: '15–31 Dec', start: Date.UTC(2026, 11, 15), end: Date.UTC(2027, 0, 1) },
 ];
 function seriesState(now) {
   const DAY = 864e5;
@@ -47,7 +48,7 @@ function seriesState(now) {
     const day = Math.min(span, Math.floor((now - on.start) / DAY) + 1);
     const left = span - day;
     return {
-      season: 'Autumn Series', round: `${on.name} · ${on.label}`, head: `Day ${day} of ${span}`,
+      season: on.season, round: `${on.name} · ${on.label}`, head: `Day ${day} of ${span}`,
       sub: left === 0 ? 'Last day' : `${left} ${left === 1 ? 'day' : 'days'} left`,
       pct: Math.round((day / span) * 100), hud: [on.name, `Day ${day}`],
     };
@@ -55,7 +56,7 @@ function seriesState(now) {
   if (next) {
     const days = Math.ceil((next.start - now) / DAY);
     return {
-      season: 'Autumn Series', round: `${next.name} · ${next.label}`, head: `${days} ${days === 1 ? 'day' : 'days'}`,
+      season: next.season, round: `${next.name} · ${next.label}`, head: `${days} ${days === 1 ? 'day' : 'days'}`,
       sub: 'to the start', pct: 0, hud: ['Series', next.name],
     };
   }

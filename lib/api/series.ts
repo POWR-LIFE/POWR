@@ -49,10 +49,14 @@ export type SeriesCity = {
 /** The round joining puts you in: the one on now, else the next one. */
 export type SeriesJoinRound = { slug: string; name: string; starts_at: string; ends_at: string; draw_days: number };
 
+/** A round's season, as the board names it (20261202120000). */
+export type SeriesSeasonBrief = { slug: string; name: string; look: 'autumn' | 'winter' | 'spring' | 'summer'; number: number; code: string | null };
+
 export type SeriesBoard = {
     state: 'upcoming' | 'running' | 'ended';
-    round: { slug: string; name: string; starts_at: string; ends_at: string; day: number; days: number; draw_days: number };
-    next: { slug: string; name: string; starts_at: string } | null;
+    /** `season`: missing before 20261202120000_series_board_round_season. */
+    round: { slug: string; name: string; starts_at: string; ends_at: string; day: number; days: number; draw_days: number; season?: SeriesSeasonBrief | null };
+    next: { slug: string; name: string; starts_at: string; season?: SeriesSeasonBrief | null } | null;
     /**
      * Whether you've joined the Series this season (20261027120000_series_join).
      * Missing on an older server, where everyone is in: read it with seriesJoined().

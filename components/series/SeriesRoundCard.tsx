@@ -10,7 +10,7 @@ import { fontFamily } from '@/constants/tokens';
 import { trackTap } from '@/lib/analytics';
 import { seriesNum } from '@/lib/api/series';
 import { type SeriesToday, seriesDrawChip, seriesNextMove, useDropMove } from './SeriesToday';
-import { BUTTER, hexA, mixHex, plainCard, useSeason } from './season';
+import { hexA, mixHex, plainCard, useSeason } from './season';
 
 /**
  * The Series on Home while a round runs, as one card in Home's one layout
@@ -121,10 +121,10 @@ export function useSeriesDress(season: string, sub: string) {
         head: (
             <View style={s.head}>
                 <View style={s.words}>
-                    <Text style={s.season} numberOfLines={1}>{season.toUpperCase()}</Text>
-                    <Text style={s.day} numberOfLines={1}>{sub.toUpperCase()}</Text>
+                    <Text style={[s.season, { color: def.mark }]} numberOfLines={1}>{season.toUpperCase()}</Text>
+                    <Text style={[s.day, { color: hexA(def.mark, 0.6) }]} numberOfLines={1}>{sub.toUpperCase()}</Text>
                 </View>
-                <Ionicons name="chevron-forward" size={16} color={hexA(BUTTER, 0.7)} />
+                <Ionicons name="chevron-forward" size={16} color={hexA(def.mark, 0.7)} />
             </View>
         ),
         style: tint ? { borderColor: tint.border } : { borderColor: hexA(def.ground, 0.9) },
@@ -134,6 +134,6 @@ export function useSeriesDress(season: string, sub: string) {
 const s = StyleSheet.create({
     head: { flexDirection: 'row', alignItems: 'center', gap: 12 },
     words: { flex: 1, minWidth: 0, gap: 3 },
-    season: { fontFamily: fontFamily.medium, fontSize: 10, letterSpacing: 2.2, color: BUTTER },
-    day: { fontFamily: fontFamily.medium, fontSize: 8.5, letterSpacing: 1.6, color: hexA(BUTTER, 0.6) },
+    season: { fontFamily: fontFamily.medium, fontSize: 10, letterSpacing: 2.2 },
+    day: { fontFamily: fontFamily.medium, fontSize: 8.5, letterSpacing: 1.6 },
 });

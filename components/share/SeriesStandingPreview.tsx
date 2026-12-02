@@ -5,7 +5,7 @@ import { useTranslation } from 'react-i18next';
 import Svg, { Defs, RadialGradient, Rect, Stop } from 'react-native-svg';
 
 import { HonourIcon } from '@/components/honours/HonourIcon';
-import { mixHex, type SeasonDef, SeriesLockup } from '@/components/series/season';
+import { mixHex, type SeasonDef, SeriesLockup, seasonCard } from '@/components/series/season';
 import { type Honour, sortHonours } from '@/constants/honours';
 import { fontFamily } from '@/constants/tokens';
 import { seriesNum } from '@/lib/api/series';
@@ -63,10 +63,12 @@ export const SeriesStandingPreview = forwardRef<View, SeriesStandingPreviewProps
         const rankSize = (rankText.length >= 5 ? 196 : 240) * s;
         const label = { fontSize: 25 * s, lineHeight: 30 * s, letterSpacing: 7 * s };
 
+        // The season's own fade and light (Winter's); Autumn keeps the card's first look.
+        const c = seasonCard(def);
         return (
             <View ref={ref} collapsable={false} style={[styles.root, { width, height, backgroundColor: def.ground }, style]} {...rest}>
                 <LinearGradient
-                    colors={[mixHex(def.ground, '#1B2B28', 0.45), mixHex(def.ground, '#000000', 0.55), mixHex(def.ground, '#000000', 0.74)]}
+                    colors={c.fade ?? [mixHex(def.ground, '#1B2B28', 0.45), mixHex(def.ground, '#000000', 0.55), mixHex(def.ground, '#000000', 0.74)]}
                     locations={[0, 0.5, 1]}
                     start={{ x: 0.2, y: 0 }}
                     end={{ x: 0.8, y: 1 }}
@@ -75,8 +77,8 @@ export const SeriesStandingPreview = forwardRef<View, SeriesStandingPreviewProps
                 <Svg width={width} height={height} style={StyleSheet.absoluteFillObject}>
                     <Defs>
                         <RadialGradient id="previewGlow" cx="70%" cy="0%" rx="60%" ry="80%" fx="70%" fy="0%">
-                            <Stop offset="0" stopColor="#7FB8A8" stopOpacity="0.18" />
-                            <Stop offset="1" stopColor="#7FB8A8" stopOpacity="0" />
+                            <Stop offset="0" stopColor={c.glow} stopOpacity={0.18 * c.glowStrength} />
+                            <Stop offset="1" stopColor={c.glow} stopOpacity="0" />
                         </RadialGradient>
                     </Defs>
                     <Rect x="0" y="0" width={width} height={height} fill="url(#previewGlow)" />

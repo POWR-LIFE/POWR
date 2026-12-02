@@ -8,7 +8,7 @@ import Svg, { Defs, RadialGradient, Rect, Stop } from 'react-native-svg';
 
 import { fmt, type Scale } from '@/lib/dev/seriesPrototype';
 import { CARD_BG, CARD_BORDER, DIM, EMBER, GOLD, GREEN, HAIR, MUTED, TEXT, TEXT_2, TEXT_3 } from './SeriesLane';
-import { BUTTER, hexA, SeriesLockup, useSeason } from './season';
+import { hexA, SeriesLockup, useSeason } from './season';
 
 const ON_GOLD = '#0a0a0a';
 
@@ -117,19 +117,21 @@ export function SheetHead({ light, bold, onClose }: { light: string; bold: strin
 export function ShareCard({ big, line }: { big: string; line: string }) {
     const { t } = useTranslation();
     const { def, line: round } = useSeason();
+    const tiny = { color: hexA(def.mark, 0.7) };
+    const rule = { backgroundColor: hexA(def.mark, 0.25) };
     return (
         <View
             style={[s.card, { backgroundColor: def.ground }]}
             accessibilityLabel={t('series:sheets.shareCardA11y', { season: def.name, round: round.toLowerCase(), big, line })}
         >
-            <View style={s.cardRow}><Text style={s.cardTiny}>POWR ATHLETIC CLUB</Text><Text style={s.cardTiny}>{def.no}</Text></View>
-            <View style={s.cardRule} />
+            <View style={s.cardRow}><Text style={[s.cardTiny, tiny]}>POWR ATHLETIC CLUB</Text><Text style={[s.cardTiny, tiny]}>{def.no}</Text></View>
+            <View style={[s.cardRule, rule]} />
             <View style={{ alignItems: 'center', marginTop: 10 }}><SeriesLockup height={48} def={def} words={false} /></View>
-            <Text style={s.cardWords}>{def.words}<Text style={{ color: hexA(BUTTER, 0.5) }}>{'  |  '}</Text>{round}</Text>
-            <Text style={s.cardRank}>{big}</Text>
-            <Text style={s.cardLine}>{line}</Text>
-            <View style={[s.cardRule, { marginTop: 'auto' }]} />
-            <View style={s.cardRow}><Text style={s.cardTiny}>EVERY MOVE COUNTS.</Text><Text style={s.cardTiny}>POWR.LIFE</Text></View>
+            <Text style={[s.cardWords, { color: def.mark }]}>{def.words}<Text style={{ color: hexA(def.mark, 0.5) }}>{'  |  '}</Text>{round}</Text>
+            <Text style={[s.cardRank, { color: def.mark }]}>{big}</Text>
+            <Text style={[s.cardLine, { color: hexA(def.mark, 0.8) }]}>{line}</Text>
+            <View style={[s.cardRule, rule, { marginTop: 'auto' }]} />
+            <View style={s.cardRow}><Text style={[s.cardTiny, tiny]}>EVERY MOVE COUNTS.</Text><Text style={[s.cardTiny, tiny]}>POWR.LIFE</Text></View>
         </View>
     );
 }
@@ -288,11 +290,11 @@ const s = StyleSheet.create({
 
     card: { width: 250, aspectRatio: 0.8, alignSelf: 'center', marginVertical: 14, borderRadius: 18, padding: 16, gap: 10 },
     cardRow: { flexDirection: 'row', justifyContent: 'space-between' },
-    cardTiny: { fontSize: 7, fontWeight: '600', letterSpacing: 1.6, color: hexA(BUTTER, 0.7) },
-    cardRule: { height: StyleSheet.hairlineWidth, backgroundColor: hexA(BUTTER, 0.25) },
-    cardWords: { textAlign: 'center', fontSize: 8, fontWeight: '500', letterSpacing: 2.6, color: BUTTER },
-    cardRank: { marginTop: 4, textAlign: 'center', fontSize: 52, fontWeight: '100', letterSpacing: -2, color: BUTTER, fontVariant: ['tabular-nums'] },
-    cardLine: { textAlign: 'center', fontSize: 8, fontWeight: '700', letterSpacing: 1.6, color: hexA(BUTTER, 0.8) },
+    cardTiny: { fontSize: 7, fontWeight: '600', letterSpacing: 1.6 },
+    cardRule: { height: StyleSheet.hairlineWidth },
+    cardWords: { textAlign: 'center', fontSize: 8, fontWeight: '500', letterSpacing: 2.6 },
+    cardRank: { marginTop: 4, textAlign: 'center', fontSize: 52, fontWeight: '100', letterSpacing: -2, fontVariant: ['tabular-nums'] },
+    cardLine: { textAlign: 'center', fontSize: 8, fontWeight: '700', letterSpacing: 1.6 },
     solid: { height: 46, borderRadius: 23, backgroundColor: GOLD, alignItems: 'center', justifyContent: 'center', marginTop: 4 },
     solidText: { fontSize: 11, fontWeight: '800', letterSpacing: 1.5, color: ON_GOLD },
 

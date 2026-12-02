@@ -272,6 +272,10 @@ export function SeriesHome({
         && inviteBoard?.open && inviteBoard.round.slug === nextJoin.slug
         ? { slug: nextJoin.slug, name: nextJoin.name, startsAt: Date.parse(nextJoin.starts_at), endsAt: Date.parse(nextJoin.ends_at), need: nextJoin.draw_days }
         : null;
+    // The round that ended, named with its season when that's no longer the
+    // one on (Autumn's Round 01 beside Winter's Round 01).
+    const endedSeason = lb?.round.season ?? null;
+    const lastName = endedSeason && endedSeason.slug !== lb?.next?.season?.slug ? `${endedSeason.name} · ${v.round.name}` : v.round.name;
     // What the invite race is for (the Start Line's row, the race sheet's photo and note).
     const squadPrize = useSquadPrize(inviteBoard?.round.slug, focused);
     const prizeSet = useMemo(() => (v.live ? prizeSetFrom(extras.prizes) : SAMPLE_PRIZES), [v.live, extras.prizes]);
@@ -555,7 +559,7 @@ export function SeriesHome({
                     need={pre ? pre.need : v.hero.need}
                     shift={crowdShift}
                     onJoin={toJoin ? () => openSeriesJoin(toJoin, 'league') : undefined}
-                    last={nextLine ? { round: v.round.name, onPress: () => { trackTap('series_last_round_open'); setSheet('finished'); } } : undefined}
+                    last={nextLine ? { round: lastName, onPress: () => { trackTap('series_last_round_open'); setSheet('finished'); } } : undefined}
                     notice={nextLine ? <PrizeDeliveryCard bare /> : undefined}
                     onInvite={invite}
                     onRace={() => { trackTap('series_invite_race_open'); setSheet('race'); }}
@@ -586,8 +590,8 @@ export function SeriesHome({
                 {nextLine && (
                     <Sheet visible={sheet === 'finished'} onClose={() => setSheet(null)}>
                         <SheetHead
-                            light={t('series:start.lastRoundLight', { round: v.round.name })}
-                            bold={t('series:start.lastRoundBold', { round: v.round.name })}
+                            light={t('series:start.lastRoundLight', { round: lastName })}
+                            bold={t('series:start.lastRoundBold', { round: lastName })}
                             onClose={() => setSheet(null)}
                         />
                         <View style={{ marginHorizontal: -16, marginTop: 8, gap: 10 }}>

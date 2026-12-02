@@ -14,7 +14,7 @@ import { fetchProfile } from '@/lib/api/user';
 import { seriesInviteLink, seriesInviteMessage } from '@/lib/seriesInvite';
 import { GOLD, TEXT, TEXT_2, TEXT_3 } from './SeriesLane';
 import { type PrizeSet, prizeSetFrom } from './SeriesPrizes';
-import { BUTTER, hexA, SeriesLockup, useSeason } from './season';
+import { hexA, SeriesLockup, useSeason } from './season';
 
 /*
  * Joining the Series (20261027120000_series_join), as live events do it: the
@@ -302,7 +302,7 @@ export function JoinRoundScreen({ board: b, round, onJoin, dev }: {
             </View>
             <View style={s.head}>
                 <Text style={s.on}>{t('series:join.roundOn', { round: round.name.toUpperCase() })}</Text>
-                <Text style={s.dayOf}>{t('series:join.dayOf', { day, days })}</Text>
+                <Text style={[s.dayOf, { color: hexA(def.mark, 0.75) }]}>{t('series:join.dayOf', { day, days })}</Text>
             </View>
             <View style={s.stage}>
                 <Text style={s.blockEyebrow}>{t('series:join.top3')}</Text>
@@ -376,7 +376,7 @@ const s = StyleSheet.create({
     top: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
     head: { alignItems: 'center', marginTop: 18, gap: 6 },
     on: { fontSize: 30, fontWeight: '200', letterSpacing: 1, color: TEXT },
-    dayOf: { fontSize: 9, fontWeight: '600', letterSpacing: 2.4, color: hexA(BUTTER, 0.75) },
+    dayOf: { fontSize: 9, fontWeight: '600', letterSpacing: 2.4 },
     stage: { flex: 1, justifyContent: 'center', gap: 10 },
     row: {
         flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12, paddingHorizontal: 14,

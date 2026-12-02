@@ -3,7 +3,7 @@ import { forwardRef, useEffect } from 'react';
 import { StyleSheet, Text, View, type ViewProps } from 'react-native';
 import { useTranslation } from 'react-i18next';
 
-import { BUTTER, hexA, mixHex, type SeasonDef, SeriesLockup } from '@/components/series/season';
+import { hexA, mixHex, type SeasonDef, seasonCard, SeriesLockup } from '@/components/series/season';
 import { fontFamily } from '@/constants/tokens';
 import { seriesDate, seriesNum } from '@/lib/api/series';
 
@@ -52,69 +52,72 @@ export const SeriesShareCard = forwardRef<View, SeriesShareCardProps>(
         // Vector only (the P is an SVG path): ready as soon as it's mounted.
         useEffect(() => { onReady?.(); }, [onReady]);
 
+        const c = seasonCard(def);
+        const tiny = { color: hexA(c.mark, 0.6) };
+        const rule = { backgroundColor: hexA(c.mark, 0.35) };
         const running = now >= startsAt;
         const day = running ? Math.min(days, Math.floor((now - startsAt) / 86_400_000) + 1) : 0;
 
         return (
             <View ref={ref} collapsable={false} style={[styles.root, { width, height, backgroundColor: def.ground }, style]} {...rest}>
                 <LinearGradient
-                    colors={[def.ground, mixHex(def.ground, '#000000', 0.35), mixHex(def.ground, '#000000', 0.6)]}
-                    locations={[0, 0.6, 1]}
+                    colors={c.fade ?? [def.ground, mixHex(def.ground, '#000000', 0.35), mixHex(def.ground, '#000000', 0.6)]}
+                    locations={c.fade ? [0, 0.5, 1] : [0, 0.6, 1]}
                     style={StyleSheet.absoluteFillObject}
                 />
                 <View style={[styles.column, { paddingHorizontal: 80 * s, paddingTop: CROP_SAFE_Y * s, paddingBottom: CROP_SAFE_Y * s }]}>
                     {/* ── Top: the club line, as on Sorine's card ─────────── */}
                     <View>
                         <View style={styles.row}>
-                            <Text style={[styles.tiny, { fontSize: 24 * s, letterSpacing: 6 * s }]}>POWR ATHLETIC CLUB</Text>
-                            <Text style={[styles.tiny, { fontSize: 24 * s, letterSpacing: 6 * s }]}>{def.no}</Text>
+                            <Text style={[styles.tiny, tiny, { fontSize: 24 * s, letterSpacing: 6 * s }]}>POWR ATHLETIC CLUB</Text>
+                            <Text style={[styles.tiny, tiny, { fontSize: 24 * s, letterSpacing: 6 * s }]}>{def.no}</Text>
                         </View>
-                        <View style={[styles.rule, { marginTop: 28 * s }]} />
+                        <View style={[styles.rule, rule, { marginTop: 28 * s }]} />
                     </View>
 
                     {/* ── Middle: the lockup, the words, the facts ────────── */}
                     <View style={styles.middle}>
                         <SeriesLockup height={150 * s} def={def} />
-                        <Text style={[styles.words, { fontSize: 84 * s, lineHeight: 92 * s, letterSpacing: -2 * s, marginTop: 72 * s }]} numberOfLines={2}>
+                        <Text style={[styles.words, { color: c.ink, fontSize: 84 * s, lineHeight: 92 * s, letterSpacing: -2 * s, marginTop: 72 * s }]} numberOfLines={2}>
                             {def.name}
                         </Text>
-                        <Text style={[styles.headline, { fontSize: 36 * s, lineHeight: 46 * s, marginTop: 18 * s }]} numberOfLines={2}>
+                        <Text style={[styles.headline, { color: hexA(c.mark, 0.8), fontSize: 36 * s, lineHeight: 46 * s, marginTop: 18 * s }]} numberOfLines={2}>
                             {t('series:shareCard.headline')}
                         </Text>
 
                         <View style={{ marginTop: 72 * s, gap: 26 * s }}>
                             {running ? (
-                                <Fact s={s} label={t('series:shareCard.onNow')} value={t('series:shareCard.dayOf', { round: roundName, day: seriesNum(day), days: seriesNum(days) })} />
+                                <Fact s={s} c={c} label={t('series:shareCard.onNow')} value={t('series:shareCard.dayOf', { round: roundName, day: seriesNum(day), days: seriesNum(days) })} />
                             ) : (
-                                <Fact s={s} label={t('series:shareCard.starts')} value={`${roundName} · ${seriesDate(new Date(startsAt).toISOString())}`} />
+                                <Fact s={s} c={c} label={t('series:shareCard.starts')} value={`${roundName} · ${seriesDate(new Date(startsAt).toISOString())}`} />
                             )}
-                            <Fact s={s} label={t('series:shareCard.days')} value={seriesNum(days)} />
-                            <Fact s={s} label={t('series:shareCard.entry')} value={t('series:shareCard.free')} />
+                            <Fact s={s} c={c} label={t('series:shareCard.days')} value={seriesNum(days)} />
+                            <Fact s={s} c={c} label={t('series:shareCard.entry')} value={t('series:shareCard.free')} />
                         </View>
                     </View>
 
                     {/* ── Bottom: the invite ──────────────────────────────── */}
                     <View>
-                        <View style={[styles.rule, { marginBottom: 40 * s }]} />
+                        <View style={[styles.rule, rule, { marginBottom: 40 * s }]} />
                         {referralCode ? (
                             <View style={styles.codeRow}>
-                                <Text style={[styles.codeLabel, { fontSize: 22 * s, letterSpacing: 4 * s }]}>
+                                <Text style={[styles.codeLabel, tiny, { fontSize: 22 * s, letterSpacing: 4 * s }]}>
                                     {t('events:shareCard.joinWithCode')}
                                 </Text>
-                                <Text style={[styles.code, { fontSize: 44 * s, letterSpacing: 6 * s, marginLeft: 28 * s }]}>
+                                <Text style={[styles.code, { color: c.mark, fontSize: 44 * s, letterSpacing: 6 * s, marginLeft: 28 * s }]}>
                                     {referralCode}
                                 </Text>
                             </View>
                         ) : (
-                            <Text style={[styles.codeLabel, { fontSize: 22 * s, letterSpacing: 4 * s }]}>
+                            <Text style={[styles.codeLabel, tiny, { fontSize: 22 * s, letterSpacing: 4 * s }]}>
                                 {t('events:shareCard.joinOnPowr')}
                             </Text>
                         )}
                         {/* Instagram/TikTok strip share-sheet text, so the image
                             itself must carry where to find us. */}
                         <View style={[styles.row, { marginTop: 44 * s }]}>
-                            <Text style={[styles.tiny, { fontSize: 24 * s, letterSpacing: 6 * s }]}>EVERY MOVE COUNTS.</Text>
-                            <Text style={[styles.tiny, { fontSize: 24 * s, letterSpacing: 6 * s }]}>POWR.LIFE</Text>
+                            <Text style={[styles.tiny, tiny, { fontSize: 24 * s, letterSpacing: 6 * s }]}>EVERY MOVE COUNTS.</Text>
+                            <Text style={[styles.tiny, tiny, { fontSize: 24 * s, letterSpacing: 6 * s }]}>POWR.LIFE</Text>
                         </View>
                     </View>
                 </View>
@@ -125,13 +128,13 @@ export const SeriesShareCard = forwardRef<View, SeriesShareCardProps>(
 SeriesShareCard.displayName = 'SeriesShareCard';
 
 /** One labelled fact — label in the gutter, value beside it. */
-function Fact({ s, label, value }: { s: number; label: string; value: string }) {
+function Fact({ s, c, label, value }: { s: number; c: ReturnType<typeof seasonCard>; label: string; value: string }) {
     return (
         <View style={styles.factRow}>
-            <Text style={[styles.factLabel, { fontSize: 20 * s, letterSpacing: 4 * s, width: 210 * s, marginTop: 8 * s }]}>
+            <Text style={[styles.factLabel, { color: hexA(c.mark, 0.5), fontSize: 20 * s, letterSpacing: 4 * s, width: 210 * s, marginTop: 8 * s }]}>
                 {label}
             </Text>
-            <Text style={[styles.factValue, { fontSize: 36 * s, lineHeight: 44 * s }]} numberOfLines={2}>
+            <Text style={[styles.factValue, { color: c.ink, fontSize: 36 * s, lineHeight: 44 * s }]} numberOfLines={2}>
                 {value}
             </Text>
         </View>
@@ -142,15 +145,15 @@ const styles = StyleSheet.create({
     root: { overflow: 'hidden', position: 'relative' },
     column: { flex: 1, justifyContent: 'space-between' },
     row: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-    tiny: { fontFamily: fontFamily.medium, color: hexA(BUTTER, 0.6) },
-    rule: { height: StyleSheet.hairlineWidth, backgroundColor: hexA(BUTTER, 0.35) },
+    tiny: { fontFamily: fontFamily.medium },
+    rule: { height: StyleSheet.hairlineWidth },
     middle: { flex: 1, justifyContent: 'center' },
     words: { fontFamily: fontFamily.extraLight, color: TEXT },
-    headline: { fontFamily: fontFamily.light, color: hexA(BUTTER, 0.8) },
+    headline: { fontFamily: fontFamily.light },
     factRow: { flexDirection: 'row', alignItems: 'flex-start' },
-    factLabel: { fontFamily: fontFamily.medium, color: hexA(BUTTER, 0.5) },
+    factLabel: { fontFamily: fontFamily.medium },
     factValue: { flex: 1, fontFamily: fontFamily.light, color: TEXT },
     codeRow: { flexDirection: 'row', alignItems: 'baseline' },
-    codeLabel: { fontFamily: fontFamily.medium, color: hexA(BUTTER, 0.6) },
-    code: { fontFamily: fontFamily.medium, color: BUTTER },
+    codeLabel: { fontFamily: fontFamily.medium },
+    code: { fontFamily: fontFamily.medium },
 });

@@ -234,6 +234,19 @@ export function liveComing(b: SeriesBoard, season: string, prizes: PrizeSet, win
             invite: invite?.open ? invite : null,
         };
     }
+    // Between rounds, once the next round's invite race is open: that round's
+    // start-line card, as before Round 01 (the League shows its start line,
+    // and the round that ended a tap away there). 2 Dec 2026: the next round
+    // can be another season's Round 01, so "Round 01 finished" beside a
+    // countdown to Round 01 would read wrong.
+    const nj = b.join && b.next && b.join.slug === b.next.slug ? b.join : null;
+    if (b.me && !join && nj && invite?.open && invite.round.slug === nj.slug) {
+        return {
+            ...base, phase: 'upcoming', roundName: nj.name,
+            days: roundDays({ startsAt: Date.parse(nj.starts_at), endsAt: Date.parse(nj.ends_at) }).days, need: nj.draw_days,
+            next: { name: nj.name, startsAt: Date.parse(nj.starts_at) }, finish: null, winners: false, invite,
+        };
+    }
     return {
         ...base, phase: 'between', winners, invite: null,
         // Not in the round that ended (joined since, or not yet): the round to come is all there is to say.
@@ -276,8 +289,10 @@ export function useSeriesHome(refreshKey?: number): SeriesHome {
     const prizeSlug = !enabled || !b ? null : b.state === 'ended' ? (b.next?.slug ?? b.round.slug) : b.round.slug;
     const livePrizes = usePrizes(prizeSlug, focused);
     const winners = useWinnersOut(enabled && b?.state === 'ended' ? b.round.slug : null);
-    // Before a round: the invite race, once its invite period is on.
-    const invite = useSeriesInviteBoard(focused && enabled && b?.state === 'upcoming');
+    // Before a round: the invite race, once its invite period is on (between
+    // rounds too: the next round's).
+    const betweenOn = b?.state === 'ended' && !!b.me && !!b.next;
+    const invite = useSeriesInviteBoard(focused && enabled && (b?.state === 'upcoming' || betweenOn));
     // Moments start and end on the clock, not on a fetch: look again every 30 seconds.
     const [now, setNow] = useState(Date.now());
     useEffect(() => {

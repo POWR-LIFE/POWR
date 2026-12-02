@@ -6,7 +6,7 @@ import QRCode from 'react-native-qrcode-svg';
 import Svg, { Defs, RadialGradient, Rect, Stop } from 'react-native-svg';
 
 import { HonourIcon, TIER_COLOUR } from '@/components/honours/HonourIcon';
-import { BUTTER, mixHex, type SeasonDef, SeriesLockup } from '@/components/series/season';
+import { mixHex, type SeasonDef, SeriesLockup, seasonCard } from '@/components/series/season';
 import { type Honour, honourLine, honourName, sortHonours, tierName } from '@/constants/honours';
 import { fontFamily } from '@/constants/tokens';
 import { seriesNum } from '@/lib/api/series';
@@ -80,10 +80,12 @@ export const SeriesStandingCard = forwardRef<View, SeriesStandingCardProps>(
         // still scans off a 480-wide copy. The in-app scanner reads it too.
         const qr = referralCode ? seriesInviteLink(referralCode) : 'https://powr.life/app';
 
+        // The season's own fade and light (Winter's); Autumn keeps the card's first look.
+        const c = seasonCard(def);
         return (
             <View ref={ref} collapsable={false} style={[styles.root, { width, height, backgroundColor: def.ground }, style]} {...rest}>
                 <LinearGradient
-                    colors={[mixHex(def.ground, '#1B2B28', 0.45), mixHex(def.ground, '#000000', 0.55), mixHex(def.ground, '#000000', 0.74)]}
+                    colors={c.fade ?? [mixHex(def.ground, '#1B2B28', 0.45), mixHex(def.ground, '#000000', 0.55), mixHex(def.ground, '#000000', 0.74)]}
                     locations={[0, 0.55, 1]}
                     style={StyleSheet.absoluteFillObject}
                 />
@@ -91,8 +93,8 @@ export const SeriesStandingCard = forwardRef<View, SeriesStandingCardProps>(
                 <Svg width={width} height={height} style={StyleSheet.absoluteFillObject}>
                     <Defs>
                         <RadialGradient id="standingGlow" cx="62%" cy="6%" rx="70%" ry="46%" fx="62%" fy="6%">
-                            <Stop offset="0" stopColor="#7FB8A8" stopOpacity="0.16" />
-                            <Stop offset="1" stopColor="#7FB8A8" stopOpacity="0" />
+                            <Stop offset="0" stopColor={c.glow} stopOpacity={0.16 * c.glowStrength} />
+                            <Stop offset="1" stopColor={c.glow} stopOpacity="0" />
                         </RadialGradient>
                     </Defs>
                     <Rect x="0" y="0" width={width} height={height} fill="url(#standingGlow)" />
@@ -270,8 +272,8 @@ export const SeriesStandingCard = forwardRef<View, SeriesStandingCardProps>(
                                 )}
                             </View>
                             {/* The season's ground on butter: on brand, and still dark on light for every scanner. */}
-                            <View style={{ padding: 13 * s, borderRadius: 16 * s, backgroundColor: BUTTER }}>
-                                <QRCode value={qr} size={121 * s} color={def.ground} backgroundColor={BUTTER} ecl="M" />
+                            <View style={{ padding: 13 * s, borderRadius: 16 * s, backgroundColor: c.mark }}>
+                                <QRCode value={qr} size={121 * s} color={def.ground} backgroundColor={c.mark} ecl="M" />
                             </View>
                         </View>
                     </View>

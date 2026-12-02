@@ -26,7 +26,7 @@ import { CARD_BG, CARD_BORDER, GOLD, TEXT, TEXT_2, TEXT_3 } from './SeriesLane';
 import {
     BOXES, type Cell, fillOrder, glyph, jitter, P_BOWL_CURVES, P_H, P_LEG_CURVES, P_W, seatsFor, SLANT,
 } from './pCrowd';
-import { BUTTER, hexA, SeriesLockup, useSeason } from './season';
+import { hexA, SeriesLockup, useSeason } from './season';
 
 /** The gun, start to board (ms), and the bands the last empty seats come in by. */
 const GUN_MS = 2600;
@@ -86,6 +86,7 @@ function useNow(ms: number) {
  */
 function Clock({ to, roundName, onZero }: { to: number; roundName: string; onZero: () => void }) {
     const { t } = useTranslation();
+    const { def } = useSeason();
     const now = useNow(1000);
     const ms = Math.max(0, to - now);
     const sec = Math.floor(ms / 1000);
@@ -107,7 +108,7 @@ function Clock({ to, roundName, onZero }: { to: number; roundName: string; onZer
             >
                 {parts.map((n, i) => (
                     <React.Fragment key={i}>
-                        {i > 0 && <Text style={s.colon}>:</Text>}
+                        {i > 0 && <Text style={[s.colon, { color: hexA(def.mark, 0.5) }]}>:</Text>}
                         <View style={s.unit}>
                             <Text style={s.num}>{String(n).padStart(2, '0')}</Text>
                             <Text style={s.unitLabel}>
@@ -117,7 +118,7 @@ function Clock({ to, roundName, onZero }: { to: number; roundName: string; onZer
                     </React.Fragment>
                 ))}
             </View>
-            <Text style={s.toWhat}>{t('series:start.toRound', { round: roundName.toUpperCase() })}</Text>
+            <Text style={[s.toWhat, { color: hexA(def.mark, 0.75) }]}>{t('series:start.toRound', { round: roundName.toUpperCase() })}</Text>
         </>
     );
 }
@@ -335,6 +336,7 @@ type Arrival = { key: string; d: string; to: number; delay: number; from: number
 function PCrowd({ box, waiting, atGun, go, firing }: {
     box: { w: number; h: number }; waiting: number; atGun: number; go: SharedValue<number>; firing: boolean;
 }) {
+    const { def } = useSeason();
     const width = box.w > 0 && box.h > 0 ? Math.min(box.w, (box.h * P_W) / P_H) : 0;
     const height = width * (P_H / P_W);
     const people = Math.max(1, atGun, waiting);
@@ -495,12 +497,12 @@ function PCrowd({ box, waiting, atGun, go, firing }: {
                         <Streamer key={n} n={n} clock={clock} pool={pool} sides={sides} size={size} behind />
                     ))}
                 </Animated.View>
-                {/* The big P: solid, then a touch of butter and its outline. */}
+                {/* The big P: solid, then a touch of the season's mark colour and its outline. */}
                 <Svg width={width} height={height} viewBox={`0 0 ${P_W} ${P_H}`} style={StyleSheet.absoluteFill} pointerEvents="none">
                     <Path d={P_LEG_CURVES} fill={P_FILL} />
                     <Path d={P_BOWL_CURVES} fill={P_FILL} />
-                    <Path d={P_LEG_CURVES} fill={hexA(BUTTER, 0.045)} stroke={hexA(BUTTER, 0.32)} strokeWidth={P_W / width} />
-                    <Path d={P_BOWL_CURVES} fill={hexA(BUTTER, 0.045)} stroke={hexA(BUTTER, 0.32)} strokeWidth={P_W / width} />
+                    <Path d={P_LEG_CURVES} fill={hexA(def.mark, 0.045)} stroke={hexA(def.mark, 0.32)} strokeWidth={P_W / width} />
+                    <Path d={P_BOWL_CURVES} fill={hexA(def.mark, 0.045)} stroke={hexA(def.mark, 0.32)} strokeWidth={P_W / width} />
                 </Svg>
                 <InsideP width={width} height={height}>
                     {columns.map((d, g) => <Column key={g} at={across[g]} d={d} width={width} height={height} lift={pitch * STAND} mw={mw} />)}
@@ -817,6 +819,7 @@ function PrizeRow({ prize, onPress }: { prize: SquadPrize; onPress: () => void }
 }
 
 function StartLineBar({ go }: { go: SharedValue<number> }) {
+    const { def } = useSeason();
     const [w, setW] = useState(0);
     const sweep = useSharedValue(0);
     useEffect(() => {
@@ -829,10 +832,10 @@ function StartLineBar({ go }: { go: SharedValue<number> }) {
     const halfL = useAnimatedStyle(() => ({ transform: [{ scaleX: interpolate(go.value, [0, 0.18], [1, 0], 'clamp') }] }));
     return (
         <View style={s.line} onLayout={(e) => setW(e.nativeEvent.layout.width)}>
-            <Animated.View style={[s.lineHalf, { transformOrigin: 'left' }, halfL]} />
-            <Animated.View style={[s.lineHalf, { transformOrigin: 'right' }, halfL]} />
+            <Animated.View style={[s.lineHalf, { transformOrigin: 'left', backgroundColor: hexA(def.mark, 0.55) }, halfL]} />
+            <Animated.View style={[s.lineHalf, { transformOrigin: 'right', backgroundColor: hexA(def.mark, 0.55) }, halfL]} />
             <Animated.View pointerEvents="none" style={[s.light, light]}>
-                <LinearGradient colors={['rgba(255,239,179,0)', 'rgba(255,239,179,0.9)', 'rgba(255,239,179,0)']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={StyleSheet.absoluteFill} />
+                <LinearGradient colors={[hexA(def.mark, 0), hexA(def.mark, 0.9), hexA(def.mark, 0)]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={StyleSheet.absoluteFill} />
             </Animated.View>
         </View>
     );
@@ -845,15 +848,15 @@ const s = StyleSheet.create({
     clock: { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'center', marginTop: 10 },
     unit: { alignItems: 'center', minWidth: 64 },
     num: { fontSize: 46, lineHeight: 52, fontWeight: '200', color: TEXT, letterSpacing: -1, fontVariant: ['tabular-nums'] },
-    colon: { fontSize: 34, lineHeight: 48, fontWeight: '200', color: hexA(BUTTER, 0.5), marginHorizontal: 2 },
+    colon: { fontSize: 34, lineHeight: 48, fontWeight: '200', marginHorizontal: 2 },
     unitLabel: { marginTop: 2, fontSize: 8, fontWeight: '600', letterSpacing: 1.6, color: TEXT_3 },
-    toWhat: { marginTop: -6, textAlign: 'center', fontSize: 9, fontWeight: '600', letterSpacing: 2.4, color: hexA(BUTTER, 0.75) },
+    toWhat: { marginTop: -6, textAlign: 'center', fontSize: 9, fontWeight: '600', letterSpacing: 2.4 },
 
     stage: { flex: 1, justifyContent: 'center', gap: 8 },
     more: { position: 'absolute', right: 0, top: 0, fontSize: 9, fontWeight: '600', letterSpacing: 1.2, color: TEXT_3 },
 
     line: { height: 2, flexDirection: 'row', overflow: 'hidden', borderRadius: 1 },
-    lineHalf: { flex: 1, height: 2, backgroundColor: hexA(BUTTER, 0.55) },
+    lineHalf: { flex: 1, height: 2 },
     light: { position: 'absolute', top: 0, bottom: 0, width: 120 },
     lineLabel: { textAlign: 'center', fontSize: 9, fontWeight: '600', letterSpacing: 2, color: TEXT_2 },
 
