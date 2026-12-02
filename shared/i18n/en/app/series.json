@@ -30,7 +30,11 @@
     "youreIn": "You’re in {{round}}",
     "racePlace": "Invite race",
     "roundDays": "Days in the round",
-    "drawDays": "Days for the Draw"
+    "drawDays": "Days for the Draw",
+    "lastRound": "{{round}} results",
+    "lastRoundA11y": "{{round}}: the final podium and the winners",
+    "lastRoundLight": "{{round}} ",
+    "lastRoundBold": "results"
   },
   "invite": {
     "bringOne": "Bring friends to race for Squad Builder",

@@ -105,7 +105,9 @@ export default function ShareSeriesScreen() {
   const router = useRouter();
   const { t } = useTranslation();
   const { def } = useSeason();
-  const params = useLocalSearchParams<{ round?: string; starts?: string; days?: string; final?: string }>();
+  const params = useLocalSearchParams<{ round?: string; starts?: string; days?: string; final?: string; card?: string }>();
+  // The next round's start line asks for its invite card: never the last round's final card.
+  const inviteOnly = params.card === 'invite';
   const roundName = typeof params.round === 'string' && params.round ? params.round : 'Round 01';
   const startsAt = Number(params.starts);
   const days = Number(params.days);
@@ -125,7 +127,7 @@ export default function ShareSeriesScreen() {
       .catch(() => null)
       .then(async (b) => {
         // A round that's over: the final card, its whole round and its announced winners.
-        if (b?.me && b.state === 'ended') {
+        if (!inviteOnly && b?.me && b.state === 'ended') {
           const [ft, rs] = await Promise.all([
             fetchSeriesFinalTotals(b.round.starts_at, b.round.ends_at).catch(() => null),
             fetchSeriesResults().catch(() => null),
@@ -133,7 +135,7 @@ export default function ShareSeriesScreen() {
           if (active) { setBoard(b); setFinalTotals(ft); setResults(rs); }
           return;
         }
-        const t = b?.me && b.state !== 'upcoming' ? await fetchSeriesRoundTotals(b.round.starts_at) : null;
+        const t = !inviteOnly && b?.me && b.state !== 'upcoming' ? await fetchSeriesRoundTotals(b.round.starts_at) : null;
         if (active) { setBoard(b); setTotals(t); }
       });
     const profileRead = fetchProfile()
@@ -145,12 +147,12 @@ export default function ShareSeriesScreen() {
       .catch(() => undefined);
     Promise.all([boardRead, profileRead]).finally(() => { if (active) setProfileLoaded(true); });
     return () => { active = false; };
-  }, []);
+  }, [inviteOnly]);
 
   // On the board of a round that's over: the final card (Elliot's design,
   // 30 Nov 2026). The King's and the prize cards only once the results are
   // announced; until then everyone, the leader too, gets their final position.
-  const ended = board?.me && board.state === 'ended' ? board : null;
+  const ended = !inviteOnly && board?.me && board.state === 'ended' ? board : null;
   const endedRow = ended?.rows.find((r) => r.you) ?? null;
   const fin = ended ? (() => {
     const { kind, win } = finalKind(results, ended.round.slug);
@@ -227,7 +229,7 @@ export default function ShareSeriesScreen() {
   // board (not joined, or before a round), so Expo Go shows the standing card
   // with the design's sample numbers instead of the invite card. Share stays
   // off for it: that would publish made-up numbers to the real share_cards.
-  const sample = !live && !finalCard && SERIES_PROTOTYPE ? {
+  const sample = !inviteOnly && !live && !finalCard && SERIES_PROTOTYPE ? {
     roundName: board?.round.name ?? roundName,
     day: board?.state === 'running' ? Math.max(1, board.round.day) : 2,
     days: board?.round.days ?? 16,

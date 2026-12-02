@@ -155,11 +155,13 @@ export function SeriesHome({
     const showLive = !sample && (!!live.board?.me || !!offRound);
     const sim = useSeriesSim(focused && !showLive);
     // Before a round: the invite race (live once the invite period opens; the sample's otherwise).
-    const inviteLive = useSeriesInviteBoard(focused && !sample && (live.board?.state === 'upcoming' || offBefore));
+    // Between rounds too: the next round's, which puts its start line up (below).
+    const betweenOn = live.board?.state === 'ended' && !!live.board.me && !!live.board.next;
+    const inviteLive = useSeriesInviteBoard(focused && !sample && (live.board?.state === 'upcoming' || offBefore || betweenOn));
     const alerts = useAlerts();
     const [forceAlerts, setForceAlerts] = useState(false);
     const [profile, setProfile] = useState<Profile | null>(null);
-    const [sheet, setSheet] = useState<'rules' | 'share' | 'file' | 'golden' | 'prizes' | 'prize' | 'race' | 'invite' | 'dev' | 'city' | 'path' | null>(null);
+    const [sheet, setSheet] = useState<'rules' | 'share' | 'file' | 'golden' | 'prizes' | 'prize' | 'race' | 'invite' | 'dev' | 'city' | 'path' | 'finished' | null>(null);
     // Who the replay sheet races you against (a podium member), or null for one round on its own.
     const [raceWith, setRaceWith] = useState<string | null>(null);
     // Dev: fire the gun in a few seconds, to see the start line break.
@@ -262,6 +264,14 @@ export function SeriesHome({
     useEffect(() => { if (unavailable && live.loaded) onUnavailable?.(); }, [unavailable, live.loaded, onUnavailable]);
     const momentCards = v.live ? liveCards : sampleMomentCards(v.hero.day);
     const inviteBoard: SeriesInviteBoard | null = v.live || offRound ? (inviteLive?.open ? inviteLive : null) : sim.inviteBoard;
+    // Between rounds, once the next round's invite race is open: that round's
+    // start line, as before Round 01 (Jamie, 2 Dec 2026). The round that ended
+    // keeps its podium and results one tap away (a chip on the start line).
+    const nextJoin = lb?.join && lb.next && lb.join.slug === lb.next.slug ? lb.join : null;
+    const nextLine: JoinRound | null = v.live && v.phase === 'between' && !offRound && nextJoin
+        && inviteBoard?.open && inviteBoard.round.slug === nextJoin.slug
+        ? { slug: nextJoin.slug, name: nextJoin.name, startsAt: Date.parse(nextJoin.starts_at), endsAt: Date.parse(nextJoin.ends_at), need: nextJoin.draw_days }
+        : null;
     // What the invite race is for (the Start Line's row, the race sheet's photo and note).
     const squadPrize = useSquadPrize(inviteBoard?.round.slug, focused);
     const prizeSet = useMemo(() => (v.live ? prizeSetFrom(extras.prizes) : SAMPLE_PRIZES), [v.live, extras.prizes]);
@@ -372,10 +382,11 @@ export function SeriesHome({
         setSheet('invite');
     };
     // The invite's words and the share card (/share-series) need the round and when it starts.
+    const toCome = offRound ?? nextLine;
     const cardRound = {
-        round: offRound ? offRound.name : v.round.name,
-        starts: String(offRound ? offRound.startsAt : (Date.parse(inviteBoard?.round.starts_at ?? live.board?.round.starts_at ?? '') || Date.now())),
-        days: String(offRound ? roundDays(offRound).days : v.round.days),
+        round: toCome ? toCome.name : v.round.name,
+        starts: String(toCome ? toCome.startsAt : (Date.parse(inviteBoard?.round.starts_at ?? live.board?.round.starts_at ?? '') || Date.now())),
+        days: String(toCome ? roundDays(toCome).days : v.round.days),
     };
     const inviteSheet = (
         <Sheet visible={sheet === 'invite'} onClose={() => setSheet(null)}>
@@ -385,7 +396,9 @@ export function SeriesHome({
                 code={profile?.referral_code ?? null}
                 seasonName={seasonDef.name}
                 startsAt={Number(cardRound.starts)}
-                onCard={() => { setSheet(null); setTimeout(() => router.push({ pathname: '/share-series', params: cardRound }), 300); }}
+                // On the next round's start line the board is still the last
+                // round's, which /share-series would turn into its final card.
+                onCard={() => { setSheet(null); setTimeout(() => router.push({ pathname: '/share-series', params: nextLine ? { ...cardRound, card: 'invite' } : cardRound }), 300); }}
             />
         </Sheet>
     );
@@ -528,8 +541,8 @@ export function SeriesHome({
     // countdown, the crowd at the line, your three numbers, one button).
     // Not joined yet, it's the start line of the round you'd join, and the
     // button is JOIN.
-    if (upcoming || offBefore) {
-        const pre = offBefore ? offRound : null;
+    if (upcoming || offBefore || nextLine) {
+        const pre = offBefore ? offRound : nextLine;
         const startsAt = gunAt ?? (pre ? pre.startsAt : Date.parse(inviteBoard?.round.starts_at ?? live.board?.round.starts_at ?? '')) ?? Date.now();
         return (
             <View style={{ flex: 1, paddingBottom: bottomInset }}>
@@ -542,6 +555,8 @@ export function SeriesHome({
                     need={pre ? pre.need : v.hero.need}
                     shift={crowdShift}
                     onJoin={toJoin ? () => openSeriesJoin(toJoin, 'league') : undefined}
+                    last={nextLine ? { round: v.round.name, onPress: () => { trackTap('series_last_round_open'); setSheet('finished'); } } : undefined}
+                    notice={nextLine ? <PrizeDeliveryCard bare /> : undefined}
                     onInvite={invite}
                     onRace={() => { trackTap('series_invite_race_open'); setSheet('race'); }}
                     onCity={SHOW_CITY_PICK && !pre && v.cityPick ? () => setSheet('city') : undefined}
@@ -568,6 +583,28 @@ export function SeriesHome({
                     <InviteRaceNote prize={squadPrize} style={[s.roundNote, { marginTop: 12 }]} />
                 </Sheet>
                 {inviteSheet}
+                {nextLine && (
+                    <Sheet visible={sheet === 'finished'} onClose={() => setSheet(null)}>
+                        <SheetHead
+                            light={t('series:start.lastRoundLight', { round: v.round.name })}
+                            bold={t('series:start.lastRoundBold', { round: v.round.name })}
+                            onClose={() => setSheet(null)}
+                        />
+                        <View style={{ marginHorizontal: -16, marginTop: 8, gap: 10 }}>
+                            <SeriesPodium
+                                v={v}
+                                you={you}
+                                avatarOf={(id) => live.board?.rows.find((r) => r.user_id === id)?.avatar_url ?? null}
+                                onShare={() => {
+                                    trackTap('series_finish_share');
+                                    setSheet(null);
+                                    setTimeout(() => router.push({ pathname: '/share-series', params: cardRound }), 300);
+                                }}
+                            />
+                            {extras.results && <WinnersCard results={extras.results} />}
+                        </View>
+                    </Sheet>
+                )}
                 <Sheet visible={sheet === 'city'} onClose={() => setSheet(null)}>
                     <SheetHead light={t('series:league.citySheet.light')} bold={t('series:league.citySheet.bold')} onClose={() => setSheet(null)} />
                     {v.cityPick && (
